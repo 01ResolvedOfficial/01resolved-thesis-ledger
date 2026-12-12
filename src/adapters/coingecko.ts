@@ -134,7 +134,8 @@ export class CoinGeckoAdapter implements MarketDataAdapter {
 
   async walletTrades(wallet: string, mint: string, sinceDay: string): Promise<readonly Trade[]> {
     const since = Math.floor(dayStartMs(sinceDay) / 1000);
-    const now = Math.floor(Date.now() / 3_600_000) * 3600 + 3600;
+    // CoinGecko rejects a `to` in the future; rounding down to the cache TTL keeps URLs cacheable.
+    const now = Math.floor(Date.now() / (5 * MINUTE)) * ((5 * MINUTE) / 1000);
     const windows: [number, number][] = [];
     for (let to = now; to > since; to -= TRADE_WINDOW_DAYS * 86_400) {
       windows.push([Math.max(since, to - TRADE_WINDOW_DAYS * 86_400), to]);
