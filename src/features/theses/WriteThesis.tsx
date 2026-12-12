@@ -33,9 +33,14 @@ import {
   inputClass,
   labelClass,
   Muted,
+  num,
   PillChoice,
   Rule,
   StatRow,
+  Table,
+  Td,
+  Th,
+  Tr,
   textareaClass,
 } from './ui';
 import { Modal, WalletPicker } from './Wallets';
@@ -243,18 +248,34 @@ export function WriteThesis({
               ) : !live ? (
                 <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
               ) : (
-                <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
-                  <Stat label='Holds'>
-                    {amount(live.position.holding)} {project.symbol}
-                  </Stat>
-                  <Stat label='Cost known for'>{share(live.position.costKnown)} of holding</Stat>
-                  <Stat label='Unrealised PnL'>
-                    <Pnl usd={live.position.unrealisedUsd} />
-                  </Stat>
-                  <Stat label='PnL if the call hits'>
-                    <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
-                  </Stat>
-                </div>
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>Token</Th>
+                      <Th className='text-right'>Holds</Th>
+                      <Th className='text-right'>Value</Th>
+                      <Th className='text-right'>Average buy</Th>
+                      <Th className='text-right'>Cost known</Th>
+                      <Th className='text-right'>Unrealised PnL</Th>
+                      <Th className='text-right'>PnL if the call hits</Th>
+                    </tr>
+                  </thead>
+                  <tbody className='[&_tr:last-child]:border-0'>
+                    <Tr>
+                      <Td className='font-medium'>{project.symbol}</Td>
+                      <Td className={num}>{amount(live.position.holding)}</Td>
+                      <Td className={num}>{usd(live.position.valueUsd)}</Td>
+                      <Td className={num}>{live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}</Td>
+                      <Td className={num}>{share(live.position.costKnown)}</Td>
+                      <Td className={num}>
+                        <Pnl usd={live.position.unrealisedUsd} />
+                      </Td>
+                      <Td className={num}>
+                        <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
+                      </Td>
+                    </Tr>
+                  </tbody>
+                </Table>
               )}
             </Card>
           )}
@@ -437,17 +458,5 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <span className={labelClass}>{label}</span>
       {children}
     </label>
-  );
-}
-
-/** A label over its value, like the project header's Price / FDV / NAV/AS. */
-function Stat({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className='flex min-w-0 flex-col gap-1'>
-      <p className={labelClass}>{label}</p>
-      <div className='font-medium font-open-sauce-one text-general-foreground text-sm leading-normal tabular-nums'>
-        {children}
-      </div>
-    </div>
   );
 }
