@@ -138,7 +138,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                 <Th>Token</Th>
                 <Th className='text-right'>Amount</Th>
                 <Th className='text-right'>Value</Th>
-                <Th className='text-right'>Average buy</Th>
+                <Th className='text-right'>Avg. Price</Th>
                 <Th className='text-right'>Cost known</Th>
                 <Th className='text-right'>Trades</Th>
                 <Th className='text-right'>Unrealised PnL</Th>

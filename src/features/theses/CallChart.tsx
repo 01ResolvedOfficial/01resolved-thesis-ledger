@@ -671,7 +671,7 @@ function Timeline({
 const STEPS = [
   { key: 'level', label: 'Target Price' },
   { key: 'date', label: 'Set Date' },
-  { key: 'publish', label: 'Publish Thesis' },
+  { key: 'publish', label: 'Write Thesis' },
 ] as const;
 
 /** The two picking steps above the chart: done, current or still to come. */

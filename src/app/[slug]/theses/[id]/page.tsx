@@ -210,9 +210,7 @@ export default async function ThesisPage({
                 </>
               )}
               <StatRow label='Scored on'>{date(t.checkDate)}, 00:00 UTC</StatRow>
-              <StatRow label='Happened before'>
-                {replay.windows > 0 ? `${share(replay.hits / replay.windows)} of the time` : '—'}
-              </StatRow>
+              <StatRow label='Hit rate'>{replay.windows > 0 ? `${share(replay.hits / replay.windows)}` : '—'}</StatRow>
             </div>
           </Card>
 
@@ -225,13 +223,13 @@ export default async function ThesisPage({
                 </StatRow>
                 <StatRow label='Value'>{usd(live.position.valueUsd)}</StatRow>
                 <StatRow label='Cost known for'>{share(live.position.costKnown)} of holding</StatRow>
-                <StatRow label='Average buy'>
+                <StatRow label='Avg. Price'>
                   {live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}
                 </StatRow>
                 <StatRow label='Unrealised PnL'>
                   <Pnl usd={live.position.unrealisedUsd} />
                 </StatRow>
-                <StatRow label='PnL if the call hits'>
+                <StatRow label='PnL at Target'>
                   <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
                 </StatRow>
                 <StatRow label='Last trade'>{trades?.[0] ? date(trades[0].at) : '—'}</StatRow>

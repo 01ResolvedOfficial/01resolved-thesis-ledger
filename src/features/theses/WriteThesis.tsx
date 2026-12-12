@@ -254,10 +254,10 @@ export function WriteThesis({
                       <Th>Token</Th>
                       <Th className='text-right'>Amount</Th>
                       <Th className='text-right'>Value</Th>
-                      <Th className='text-right'>Average buy</Th>
+                      <Th className='text-right'>Avg. Price</Th>
                       <Th className='text-right'>Cost known</Th>
                       <Th className='text-right'>Unrealised PnL</Th>
-                      <Th className='text-right'>PnL if the call hits</Th>
+                      <Th className='text-right'>PnL at Target</Th>
                     </tr>
                   </thead>
                   <tbody className='[&_tr:last-child]:border-0'>
@@ -342,8 +342,8 @@ export function WriteThesis({
                   '—'
                 )}
               </StatRow>
-              <StatRow label='Happened before'>
-                {replay && replay.windows > 0 ? `${share(replay.hits / replay.windows)} of the time` : '—'}
+              <StatRow label='Hit rate'>
+                {replay && replay.windows > 0 ? `${share(replay.hits / replay.windows)}` : '—'}
               </StatRow>
             </div>
 
