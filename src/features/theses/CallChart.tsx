@@ -48,7 +48,8 @@ const C = {
   grid: 'var(--chart-grid)',
   muted: 'var(--chart-tick-muted)',
   guide: 'var(--chart-guide)',
-  band: 'var(--chart-band)',
+  /** The call's window, from posting to the target date: 01Resolved brand blue. */
+  call: 'var(--brand-500)',
 } as const;
 
 // Plot geometry, fixed so the value pills beside the chart line up with the lines.
@@ -366,8 +367,8 @@ export function CallChart({
                     fontSize: 12,
                   }}
                 />
-                {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.band} fillOpacity={0.9} />}
-                <ReferenceLine x={startMs} stroke={C.guide} label={marker(startLabel, 'insideTopLeft')} />
+                {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.call} fillOpacity={0.08} />}
+                <ReferenceLine x={startMs} stroke={C.call} label={marker(startLabel, 'insideTopLeft')} />
                 {Math.abs(todayMs - startMs) > DAY_MS && (
                   <ReferenceLine
                     x={todayMs}
@@ -377,7 +378,7 @@ export function CallChart({
                   />
                 )}
                 {checkMs !== null && (
-                  <ReferenceLine x={checkMs} stroke={C.ink} label={marker('Target date', 'insideTopRight')} />
+                  <ReferenceLine x={checkMs} stroke={C.call} label={marker('Target date', 'insideTopRight')} />
                 )}
                 {projected.length > 0 && (
                   <>

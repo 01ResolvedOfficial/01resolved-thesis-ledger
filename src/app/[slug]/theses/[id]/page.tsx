@@ -1,6 +1,16 @@
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
-import { amount, conditionText, date, pct, share, shortKey, target as targetText, usd } from '@/features/theses/format';
+import {
+  amount,
+  conditionText,
+  date,
+  pct,
+  share,
+  shortKey,
+  target as targetText,
+  usd,
+  usdCompact,
+} from '@/features/theses/format';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { Pnl, ResultBadge, StanceTag } from '@/features/theses/parts';
 import {
@@ -24,6 +34,7 @@ import {
 import { requiredMove } from '@/lib/calls';
 import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
+import { exitCost } from '@/lib/exit';
 import { livePosition } from '@/lib/ledger';
 import { pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
@@ -45,7 +56,7 @@ export default async function ThesisPage({
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
-  const [[t], points, prices, live, trades, records] = await Promise.all([
+  const [[t], points, prices, live, trades, records, pool] = await Promise.all([
     scored([found]),
     chartPoints(slug, found.mint, spot?.usd ?? null),
     marketData().dailyPrices(found.mint),
@@ -54,6 +65,9 @@ export default async function ThesisPage({
       .walletTrades(found.wallet, found.mint, addDays(dayOf(Date.parse(found.postedAt)), -30))
       .catch(() => null),
     hitRecords(db(), [found.wallet]),
+    marketData()
+      .liquidity(found.mint)
+      .catch(() => null),
   ]);
   if (!t) notFound();
 
@@ -66,6 +80,7 @@ export default async function ThesisPage({
   const since = trades?.filter((tr) => Date.parse(tr.at) >= postedMs).length ?? 0;
   const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
   const move = requiredMove(spot?.usd ?? t.priceAtPost, target);
+  const exit = pool && live ? exitCost(live.position.valueUsd, pool.reserveUsd, pool.volume24hUsd) : null;
 
   return (
     <div className='space-y-6 py-4 md:py-6'>
@@ -233,6 +248,35 @@ export default async function ThesisPage({
             <Rule />
             <Muted>Balance from Solana. Cost from CoinGecko trades signed by this wallet.</Muted>
           </Card>
+
+          {pool && (
+            <Card className='flex flex-col gap-4'>
+              <CardLabel>Cost to exit</CardLabel>
+              <div className='flex flex-col gap-2'>
+                <StatRow label={`${pool.dex} pool depth`}>{usdCompact(pool.reserveUsd)}</StatRow>
+                {exit && (
+                  <>
+                    <StatRow label='Proceeds if sold at once'>{usdCompact(exit.proceedsUsd)}</StatRow>
+                    <StatRow label='Price impact'>
+                      <span className={toneText[toneOf(exit.impactPct)]}>{pct(exit.impactPct, true, 2)}</span>
+                    </StatRow>
+                  </>
+                )}
+                <StatRow label='24h volume'>{usdCompact(pool.volume24hUsd)}</StatRow>
+                {exit && (
+                  <StatRow label='Position in days of volume'>
+                    {exit.daysOfVolume === null ? '—' : exit.daysOfVolume.toFixed(1)}
+                  </StatRow>
+                )}
+              </div>
+              <Rule />
+              <Muted>
+                {exit
+                  ? 'Estimate for a constant-product pool, from CoinGecko pool reserves.'
+                  : `The author holds no ${t.symbol} to sell. Pool figures from CoinGecko.`}
+              </Muted>
+            </Card>
+          )}
 
           <Card className='flex flex-col gap-3'>
             <CardLabel>Signature</CardLabel>

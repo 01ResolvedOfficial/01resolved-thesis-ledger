@@ -30,6 +30,7 @@ const market: MarketDataAdapter = {
     sellCount: 0,
   }),
   walletTrades: async () => [],
+  liquidity: async () => null,
 };
 
 const projects: ProjectDataAdapter = {

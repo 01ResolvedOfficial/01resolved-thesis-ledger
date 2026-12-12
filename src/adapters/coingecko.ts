@@ -7,7 +7,7 @@
 //   /onchain/wallets/* (balances, PnL) and wallet trades (max 30-day windows).
 
 import { cachedJson } from '@/adapters/http';
-import type { DailyPrice, MarketDataAdapter, SpotPrice, SwapTotals, Trade } from '@/adapters/market-data';
+import type { DailyPrice, Liquidity, MarketDataAdapter, SpotPrice, SwapTotals, Trade } from '@/adapters/market-data';
 import { DAY_MS, dayOf, dayStartMs } from '@/lib/days';
 
 type TokenPriceResponse = Record<string, { usd?: number; usd_24h_change?: number } | undefined>;
@@ -44,6 +44,13 @@ type TradesResponse = {
     };
   }[];
   meta?: { next_cursor?: string | null };
+};
+type PoolsResponse = {
+  data: {
+    attributes: { reserve_in_usd: string | null; volume_usd: { h24: string | null } };
+    relationships: { dex: { data: { id: string } } };
+  }[];
+  included?: { id: string; type: string; attributes: { name?: string } }[];
 };
 
 const MINUTE = 60_000;
@@ -88,6 +95,24 @@ export class CoinGeckoAdapter implements MarketDataAdapter {
     const byDay = new Map<string, number>();
     for (const [ms, usd] of res.prices) if (ms % DAY_MS === 0) byDay.set(dayOf(ms), usd);
     return [...byDay].map(([day, usd]) => ({ day, usd })).sort((a, b) => a.day.localeCompare(b.day));
+  }
+
+  async liquidity(mint: string): Promise<Liquidity | null> {
+    // The first page holds the token's 20 most active pools, which is where its depth and volume are.
+    const res = await this.get<PoolsResponse>(`/onchain/networks/solana/tokens/${mint}/pools?include=dex`, 5 * MINUTE);
+    const pools = res.data.map((p) => ({
+      dexId: p.relationships.dex.data.id,
+      reserveUsd: Number(p.attributes.reserve_in_usd ?? 0),
+      volumeUsd: Number(p.attributes.volume_usd.h24 ?? 0),
+    }));
+    const deepest = pools.toSorted((a, b) => b.reserveUsd - a.reserveUsd)[0];
+    if (!deepest || !(deepest.reserveUsd > 0)) return null;
+    const dex = res.included?.find((i) => i.type === 'dex' && i.id === deepest.dexId)?.attributes.name;
+    return {
+      dex: dex ?? deepest.dexId,
+      reserveUsd: deepest.reserveUsd,
+      volume24hUsd: pools.reduce((sum, p) => sum + p.volumeUsd, 0),
+    };
   }
 
   async priceAtUtcMidnight(mint: string, day: string): Promise<number | null> {

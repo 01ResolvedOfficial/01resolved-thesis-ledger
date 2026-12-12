@@ -33,6 +33,16 @@ export interface Trade {
   readonly txHash: string;
 }
 
+/** Where a token trades: its deepest pool, and its volume across every pool. */
+export interface Liquidity {
+  /** Exchange of the deepest pool, such as "MetaDAO". */
+  readonly dex: string;
+  /** USD value of the deepest pool's reserves, both sides. */
+  readonly reserveUsd: number;
+  /** USD traded in the last 24 hours across all the token's pools. */
+  readonly volume24hUsd: number;
+}
+
 export interface MarketDataAdapter {
   spotPrice(mint: string): Promise<SpotPrice>;
   /** Every completed 00:00 UTC price, oldest first. */
@@ -44,4 +54,6 @@ export interface MarketDataAdapter {
   walletSwapTotals(wallet: string, mint: string): Promise<SwapTotals | null>;
   /** Swaps since `sinceDay`, newest first. */
   walletTrades(wallet: string, mint: string, sinceDay: string): Promise<readonly Trade[]>;
+  /** Null when the token has no pool. */
+  liquidity(mint: string): Promise<Liquidity | null>;
 }
