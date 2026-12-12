@@ -2,10 +2,10 @@
 
 import { useWallet } from '@solana/wallet-adapter-react';
 import bs58 from 'bs58';
-import { Play, Wallet as WalletIcon } from 'lucide-react';
+import { Lock, Play, Wallet as WalletIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 // Write, preview and sign a thesis. The page sends what the wallet signed; the
 // server rebuilds the same message, verifies it and takes its own position snapshot.
 import type { DailyPrice } from '@/adapters/market-data';
@@ -237,54 +237,64 @@ export function WriteThesis({
               }
             />
           </Card>
-          {wallet && (
-            <section className='flex flex-col gap-4'>
-              <SectionTitle>Your position</SectionTitle>
-              {liveError ? (
-                <div className='flex items-center justify-between gap-3'>
-                  <p className='font-open-sauce-one text-data-red text-sm leading-normal'>{liveError}</p>
-                  <button
-                    type='button'
-                    className={buttonClass('outline', 'sm')}
-                    onClick={() => setAttempt((a) => a + 1)}
-                  >
-                    Try again
-                  </button>
+          <section className='flex flex-col gap-4'>
+            <SectionTitle>Your position</SectionTitle>
+            {!wallet ? (
+              <div className='relative'>
+                {/* Illustrative row only: blurred and hidden from screen readers. */}
+                <div aria-hidden='true' className='pointer-events-none select-none opacity-60 blur-sm'>
+                  <PositionTable
+                    symbol={project.symbol}
+                    cells={['1,250', '$283.00', '$0.1800', '100%', '+$58.00', '+$147.00']}
+                  />
                 </div>
-              ) : !live ? (
-                <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
-              ) : (
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Token</Th>
-                      <Th className='text-right'>Amount</Th>
-                      <Th className='text-right'>Value</Th>
-                      <Th className='text-right'>Avg. Price</Th>
-                      <Th className='text-right'>Cost known</Th>
-                      <Th className='text-right'>Unrealised PnL</Th>
-                      <Th className='text-right'>PnL at Target</Th>
-                    </tr>
-                  </thead>
-                  <tbody className='[&_tr:last-child]:border-0'>
-                    <Tr>
-                      <Td className='font-medium'>{project.symbol}</Td>
-                      <Td className={num}>{amount(live.position.holding)}</Td>
-                      <Td className={num}>{usd(live.position.valueUsd)}</Td>
-                      <Td className={num}>{live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}</Td>
-                      <Td className={num}>{share(live.position.costKnown)}</Td>
-                      <Td className={num}>
-                        <Pnl usd={live.position.unrealisedUsd} />
-                      </Td>
-                      <Td className={num}>
-                        {targetNum === null ? '—' : <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />}
-                      </Td>
-                    </Tr>
-                  </tbody>
-                </Table>
-              )}
-            </section>
-          )}
+                <div className='absolute inset-0 flex items-center justify-center p-4'>
+                  <div className='flex flex-col items-stretch justify-start gap-3 rounded-lg border border-general-unofficial-border-3 bg-general-background p-3 md:flex-row md:items-center md:justify-between md:gap-6'>
+                    <div className='flex flex-col items-stretch justify-start gap-0.5'>
+                      <div className='flex flex-nowrap items-center justify-start gap-3'>
+                        <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
+                        <p className='font-medium font-open-sauce-one text-general-foreground text-sm leading-normal'>
+                          Connect a wallet to see your position
+                        </p>
+                      </div>
+                      <p className='pl-7 font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
+                        Your {project.symbol} amount, cost and PnL at your target.
+                      </p>
+                    </div>
+                    <button
+                      type='button'
+                      className={buttonClass('default', 'sm', 'shrink-0')}
+                      onClick={() => setPicking(true)}
+                    >
+                      <WalletIcon />
+                      Connect Wallet
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : liveError ? (
+              <div className='flex items-center justify-between gap-3'>
+                <p className='font-open-sauce-one text-data-red text-sm leading-normal'>{liveError}</p>
+                <button type='button' className={buttonClass('outline', 'sm')} onClick={() => setAttempt((a) => a + 1)}>
+                  Try again
+                </button>
+              </div>
+            ) : !live ? (
+              <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
+            ) : (
+              <PositionTable
+                symbol={project.symbol}
+                cells={[
+                  amount(live.position.holding),
+                  usd(live.position.valueUsd),
+                  live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd),
+                  share(live.position.costKnown),
+                  <Pnl key='u' usd={live.position.unrealisedUsd} />,
+                  targetNum === null ? '—' : <Pnl key='t' usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />,
+                ]}
+              />
+            )}
+          </section>
         </div>
 
         <Card className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
@@ -463,5 +473,35 @@ export function WriteThesis({
         </Modal>
       )}
     </div>
+  );
+}
+
+const POSITION_COLUMNS = ['Amount', 'Value', 'Avg. Price', 'Cost known', 'Unrealised PnL', 'PnL at Target'] as const;
+
+/** One position row, as the positions table on the author page. */
+function PositionTable({ symbol, cells }: { symbol: string; cells: readonly ReactNode[] }) {
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <Th>Token</Th>
+          {POSITION_COLUMNS.map((c) => (
+            <Th key={c} className='text-right'>
+              {c}
+            </Th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className='[&_tr:last-child]:border-0'>
+        <Tr>
+          <Td className='font-medium'>{symbol}</Td>
+          {cells.map((c, i) => (
+            <Td key={POSITION_COLUMNS[i]} className={num}>
+              {c}
+            </Td>
+          ))}
+        </Tr>
+      </tbody>
+    </Table>
   );
 }
