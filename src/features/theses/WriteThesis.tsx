@@ -150,13 +150,7 @@ export function WriteThesis({
       : ''
   }`;
 
-  const problems = [
-    !targetUsd && 'Pick a target price',
-    !dateOk && `Pick a target date from ${date(tomorrow)} to ${date(latest)}`,
-    !title.trim() && 'Add a title',
-    !body.trim() && 'Say why',
-    wallet && live && !HANDLE.test(handle) && 'Pick a handle: 2 to 20 lowercase letters, digits or _',
-  ].filter((p): p is string => typeof p === 'string');
+  const ready = !!targetUsd && dateOk && !!title.trim() && !!body.trim() && !!live && HANDLE.test(handle);
 
   async function signAndPublish() {
     if (!wallet || !signMessage || !targetUsd) return;
@@ -232,6 +226,38 @@ export function WriteThesis({
               }
             />
           </Card>
+          {wallet && (
+            <Card className='flex flex-col gap-4'>
+              <CardLabel>Your position</CardLabel>
+              {liveError ? (
+                <div className='flex items-center justify-between gap-3'>
+                  <p className='font-open-sauce-one text-data-red text-sm leading-normal'>{liveError}</p>
+                  <button
+                    type='button'
+                    className={buttonClass('outline', 'sm')}
+                    onClick={() => setAttempt((a) => a + 1)}
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : !live ? (
+                <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
+              ) : (
+                <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
+                  <Stat label='Holds'>
+                    {amount(live.position.holding)} {project.symbol}
+                  </Stat>
+                  <Stat label='Cost known for'>{share(live.position.costKnown)} of holding</Stat>
+                  <Stat label='Unrealised PnL'>
+                    <Pnl usd={live.position.unrealisedUsd} />
+                  </Stat>
+                  <Stat label='PnL if the call hits'>
+                    <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
+                  </Stat>
+                </div>
+              )}
+            </Card>
+          )}
         </div>
 
         <Card className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
@@ -323,39 +349,6 @@ export function WriteThesis({
             </Field>
           </div>
 
-          {wallet && (
-            <div className='flex flex-col gap-3'>
-              <CardLabel>Your position</CardLabel>
-              {liveError ? (
-                <div className='flex items-center justify-between gap-3'>
-                  <p className='font-open-sauce-one text-data-red text-sm leading-normal'>{liveError}</p>
-                  <button
-                    type='button'
-                    className={buttonClass('outline', 'sm')}
-                    onClick={() => setAttempt((a) => a + 1)}
-                  >
-                    Try again
-                  </button>
-                </div>
-              ) : !live ? (
-                <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
-              ) : (
-                <div className='flex flex-col items-stretch justify-start gap-2'>
-                  <StatRow label='Holds'>
-                    {amount(live.position.holding)} {project.symbol}
-                  </StatRow>
-                  <StatRow label='Cost known for'>{share(live.position.costKnown)} of holding</StatRow>
-                  <StatRow label='Unrealised PnL'>
-                    <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
-                  </StatRow>
-                  <StatRow label='PnL if the call hits'>
-                    <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} costKnown={live.position.costKnown} />
-                  </StatRow>
-                </div>
-              )}
-            </div>
-          )}
-
           {wallet && live && !live.handle && (
             <Field label='Handle'>
               <div className='relative'>
@@ -370,18 +363,16 @@ export function WriteThesis({
                   className={cn(inputClass, 'pl-7')}
                 />
               </div>
+              {handleInput && !HANDLE.test(handleInput) && (
+                <p className='font-open-sauce-one text-semantic-error-foreground text-xs leading-normal'>
+                  2 to 20 lowercase letters, digits or _
+                </p>
+              )}
             </Field>
-          )}
-          {wallet && problems.length > 0 && (
-            <ul className='list-disc space-y-0.5 pl-4 font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
-              {problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
           )}
           <button
             type='button'
-            disabled={!!wallet && (problems.length > 0 || !live)}
+            disabled={!!wallet && !ready}
             className={buttonClass('default', 'default', 'w-full')}
             onClick={() => (wallet ? setConfirming(true) : setPicking(true))}
           >
@@ -446,5 +437,17 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <span className={labelClass}>{label}</span>
       {children}
     </label>
+  );
+}
+
+/** A label over its value, like the project header's Price / FDV / NAV/AS. */
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className='flex min-w-0 flex-col gap-1'>
+      <p className={labelClass}>{label}</p>
+      <div className='font-medium font-open-sauce-one text-general-foreground text-sm leading-normal tabular-nums'>
+        {children}
+      </div>
+    </div>
   );
 }

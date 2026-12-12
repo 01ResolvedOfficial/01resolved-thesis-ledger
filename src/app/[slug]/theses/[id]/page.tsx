@@ -229,10 +229,10 @@ export default async function ThesisPage({
                   {live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}
                 </StatRow>
                 <StatRow label='Unrealised PnL'>
-                  <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
+                  <Pnl usd={live.position.unrealisedUsd} />
                 </StatRow>
                 <StatRow label='PnL if the call hits'>
-                  <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} costKnown={live.position.costKnown} />
+                  <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
                 </StatRow>
                 <StatRow label='Last trade'>{trades?.[0] ? date(trades[0].at) : '—'}</StatRow>
               </div>

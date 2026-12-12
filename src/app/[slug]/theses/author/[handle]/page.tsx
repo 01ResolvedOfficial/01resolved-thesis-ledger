@@ -157,7 +157,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                     <Td className={num}>{share(live.position.costKnown)}</Td>
                     <Td className={num}>{live.position.trades}</Td>
                     <Td className={num}>
-                      <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
+                      <Pnl usd={live.position.unrealisedUsd} />
                     </Td>
                     <Td className={`${num} ${toneText[toneOf(live.position.realisedUsd)]}`}>
                       {live.position.realisedUsd === null ? '—' : signedUsd(live.position.realisedUsd)}
