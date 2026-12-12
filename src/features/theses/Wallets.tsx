@@ -5,7 +5,7 @@
 import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { useWallet, WalletProvider } from '@solana/wallet-adapter-react';
 import type { ReactNode } from 'react';
-import { buttonClass, Card } from './ui';
+import { buttonClass } from './ui';
 
 const NO_ADAPTERS = [] as const;
 
@@ -21,11 +21,14 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className='fixed inset-0 z-200 flex items-center justify-center bg-general-unofficial-backdrop p-4'>
       <button type='button' aria-label='Close' className='absolute inset-0 cursor-default' onClick={onClose} />
-      <div role='dialog' aria-modal='true' aria-label={title} className='relative w-full max-w-md'>
-        <Card className='space-y-4 p-6 shadow-xl'>
-          <h3 className='font-semibold text-general-foreground text-lg'>{title}</h3>
-          {children}
-        </Card>
+      <div
+        role='dialog'
+        aria-modal='true'
+        aria-label={title}
+        className='relative grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border border-general-border bg-general-background p-6 shadow-lg sm:max-w-lg'
+      >
+        <h3 className='font-open-sauce-one font-semibold text-general-foreground text-lg leading-none'>{title}</h3>
+        {children}
       </div>
     </div>
   );
@@ -39,7 +42,7 @@ export function WalletPicker({ onClose }: { onClose: () => void }) {
   return (
     <Modal title='Connect a wallet' onClose={onClose}>
       {ready.length === 0 ? (
-        <p className='text-general-muted-foreground text-sm'>
+        <p className='font-open-sauce-one text-general-muted-foreground text-sm'>
           No Solana wallet found in this browser. Install Phantom, Solflare or Backpack, then reload.
         </p>
       ) : (
@@ -48,7 +51,7 @@ export function WalletPicker({ onClose }: { onClose: () => void }) {
             <li key={w.adapter.name}>
               <button
                 type='button'
-                className={`${buttonClass('outline')} w-full justify-start`}
+                className={buttonClass('outline', 'default', 'w-full justify-start')}
                 onClick={() => {
                   select(w.adapter.name);
                   onClose();
@@ -62,7 +65,7 @@ export function WalletPicker({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       )}
-      <p className='text-general-muted-foreground text-xs'>
+      <p className='font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
         Connecting only shares your public address. Publishing asks your wallet to sign a message; it sends no
         transaction and costs nothing.
       </p>

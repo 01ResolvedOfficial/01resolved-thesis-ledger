@@ -1,20 +1,25 @@
 'use client';
 
-// Price with the call drawn on it: the target as a dashed level, the span from
-// posting (or today) to the check date shaded, and both ends marked.
-import { useState } from 'react';
+import { Check, ChevronRight } from 'lucide-react';
+// 01Resolved's price and NAV/AS chart, with the call drawn on it: the target as a
+// dashed level, and the span from posting (or today) to the check date shaded.
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  Area,
   CartesianGrid,
   ComposedChart,
   Line,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { date, usd } from './format';
+import { requiredMove } from '@/lib/calls';
+import { dayOf } from '@/lib/days';
+import { date, pct, usd } from './format';
 import { cn } from './ui';
 
 export interface ChartPoint {
@@ -25,15 +30,187 @@ export interface ChartPoint {
 
 const DAY_MS = 86_400_000;
 const RANGES = [
+  { key: '1D', days: 1 },
+  { key: '1W', days: 7 },
+  { key: '1M', days: 31 },
   { key: '3M', days: 92 },
-  { key: '1Y', days: 365 },
   { key: 'All', days: null },
 ] as const;
 
-const axisDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const tick = { fontSize: 12, fill: '#737373' };
-const markerLabel = (value: string, side: 'insideTopLeft' | 'insideBottomRight' = 'insideTopLeft') =>
-  ({ value, position: side, fontSize: 11, fill: '#737373', offset: 6 }) as const;
+// Colours of 01resolved.com's NAV chart; the neutral ones follow its light and dark chart tokens.
+const C = {
+  premium: '#31BA7C',
+  premiumLight: '#88DFB8',
+  discount: '#FF6477',
+  discountLight: '#FFC8CE',
+  nav: '#EAB308',
+  ink: 'var(--chart-ink)',
+  grid: 'var(--chart-grid)',
+  muted: 'var(--chart-tick-muted)',
+  guide: 'var(--chart-guide)',
+  band: 'var(--chart-band)',
+} as const;
+
+// Plot geometry, fixed so the value pills beside the chart line up with the lines.
+const MIN_HEIGHT = 320;
+const TOP = 28;
+const X_AXIS = 40;
+
+const axisDate = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** Four even steps from zero to a round top above the highest value. */
+export function yTicks(max: number): number[] {
+  const raw = max / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
+  return [0, 1, 2, 3, 4].map((i) => Number((i * step).toPrecision(6)));
+}
+
+interface Row {
+  readonly t: number;
+  readonly price?: number;
+  readonly nav?: number;
+  readonly premium?: number;
+  readonly discount?: number;
+  readonly premiumBand?: readonly [number, number];
+  readonly discountBand?: readonly [number, number];
+}
+
+/** Splits price into premium and discount runs, joined at the crossings so both lines stay unbroken. */
+export function toRows(raw: readonly ChartPoint[]): Row[] {
+  // NAV/AS moves in steps on its own dates: hold the latest one (or the first, before it starts) on every price.
+  const firstNav = raw.find((p) => p.nav !== undefined)?.nav;
+  let held = firstNav;
+  const points = raw
+    .map((p) => {
+      held = p.nav ?? held;
+      return { t: p.t, price: p.price, nav: firstNav === undefined ? undefined : held };
+    })
+    .filter((p) => p.price !== undefined || raw.every((q) => q.price === undefined));
+  const above = (p: ChartPoint | undefined) =>
+    p?.price !== undefined && p.nav !== undefined ? p.price >= p.nav : undefined;
+  return points.map((p, i) => {
+    const side = above(p);
+    if (side === undefined || p.price === undefined || p.nav === undefined) {
+      return { t: p.t, price: p.price, nav: p.nav };
+    }
+    const near = [above(points[i - 1]), side, above(points[i + 1])];
+    const band: readonly [number, number] = [Math.min(p.price, p.nav), Math.max(p.price, p.nav)];
+    return {
+      t: p.t,
+      price: p.price,
+      nav: p.nav,
+      premium: near.includes(true) ? p.price : undefined,
+      discount: near.includes(false) ? p.price : undefined,
+      premiumBand: side ? band : undefined,
+      discountBand: side ? undefined : band,
+    };
+  });
+}
+
+export interface ProjectedRow {
+  readonly t: number;
+  readonly projNav: number;
+  readonly projPremiumBand?: readonly [number, number];
+  readonly projDiscountBand?: readonly [number, number];
+}
+
+/**
+ * NAV/AS held at its latest value from the end of the data to the check date, with the band
+ * between it and the call's straight line, split where the line crosses NAV/AS.
+ */
+export function projection(
+  fromT: number,
+  nav: number,
+  call: readonly [{ x: number; y: number }, { x: number; y: number }]
+): ProjectedRow[] {
+  const [a, b] = call;
+  const t0 = Math.max(fromT, a.x);
+  if (t0 >= b.x) return [];
+  const priceAt = (t: number) => a.y + ((b.y - a.y) * (t - a.x)) / (b.x - a.x);
+  const row = (t: number): ProjectedRow => {
+    const p = priceAt(t);
+    return p >= nav ? { t, projNav: nav, projPremiumBand: [nav, p] } : { t, projNav: nav, projDiscountBand: [p, nav] };
+  };
+  const start = row(t0);
+  const end = row(b.x);
+  if ((start.projPremiumBand === undefined) === (end.projPremiumBand === undefined)) return [start, end];
+  const cross = a.x + ((nav - a.y) * (b.x - a.x)) / (b.y - a.y);
+  return [start, { t: cross, projNav: nav, projPremiumBand: [nav, nav], projDiscountBand: [nav, nav] }, end];
+}
+
+const Pill = ({ value, color, label, top }: { value: number; color: string; label: string; top: number }) => (
+  <div
+    className='absolute right-0 flex h-[18px] min-w-[30px] items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 font-medium font-open-sauce-one text-[0.688rem] text-general-primary-foreground'
+    title={label}
+    style={{ top, transform: 'translateY(-50%)', backgroundColor: color, borderColor: color }}
+  >
+    <span className='sr-only'>{label}: </span>
+    {usd(value)}
+  </div>
+);
+
+const swatchFrame = 'flex h-5.5 shrink-0 items-center gap-1 rounded-full border border-general-border px-1.5';
+
+/** A price picked on the chart, rounded to four decimals like the prices beside it. */
+export const snapLevel = (usdValue: number): number => Number(Math.max(usdValue, 0).toFixed(4));
+
+/** The check day for a time picked on the chart: no earlier than tomorrow, no later than the last day shown. */
+export function snapDay(t: number, todayMs: number, maxMs: number): string {
+  return dayOf(Math.min(Math.max(t, todayMs + DAY_MS), maxMs));
+}
+
+export type PickStep = 'level' | 'date' | 'done';
+
+export interface Pick {
+  readonly step: PickStep;
+  readonly onLevel: (usdValue: number) => void;
+  readonly onDate: (day: string) => void;
+}
+
+export interface Window {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Moves the timeline selection by dt ms: one edge for 'from' or 'to', both for 'pan'.
+ * Stays inside [min, max] and never narrower than minSpan.
+ */
+export function moveWindow(
+  win: Window,
+  dt: number,
+  mode: 'from' | 'to' | 'pan',
+  min: number,
+  max: number,
+  minSpan: number
+): Window {
+  if (mode === 'pan') {
+    const span = win.to - win.from;
+    const from = Math.min(Math.max(win.from + dt, min), max - span);
+    return { from, to: from + span };
+  }
+  if (mode === 'from') return { from: Math.min(Math.max(win.from + dt, min), win.to - minSpan), to: win.to };
+  return { from: win.from, to: Math.max(Math.min(win.to + dt, max), win.from + minSpan) };
+}
+
+const LegendItem = ({ swatch, label }: { swatch: ReactNode; label: string }) => (
+  <div className='flex flex-nowrap items-center justify-start gap-1.5'>
+    {swatch}
+    <p className='whitespace-nowrap font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
+      {label}
+    </p>
+  </div>
+);
+
+const Dash = ({ color, className = 'w-2' }: { color: string; className?: string }) => (
+  <span className={cn('h-px rounded-full', className)} style={{ backgroundColor: color }} />
+);
 
 export function CallChart({
   points,
@@ -42,6 +219,8 @@ export function CallChart({
   startLabel,
   checkMs,
   todayMs,
+  action,
+  pick,
 }: {
   points: readonly ChartPoint[];
   targetUsd: number | null;
@@ -50,124 +229,610 @@ export function CallChart({
   startLabel: string;
   checkMs: number | null;
   todayMs: number;
+  /** A button at the right of the toolbar, as Replay on the write page. */
+  action?: ReactNode;
+  /** Lets the writer set the level and check date by clicking the chart. */
+  pick?: Pick;
 }) {
-  const [range, setRange] = useState<(typeof RANGES)[number]['key']>('3M');
+  // The plot fills whatever height its card gives it, never less than MIN_HEIGHT.
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(MIN_HEIGHT);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const resize = new ResizeObserver(() => setHeight(Math.max(el.clientHeight, MIN_HEIGHT)));
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, []);
+  const plot = height - TOP - X_AXIS;
+  const [range, setRange] = useState<(typeof RANGES)[number]['key'] | null>('1M');
+  const [picked, setPicked] = useState<Window | null>(null);
   const days = RANGES.find((r) => r.key === range)?.days ?? null;
   const first = points[0]?.t ?? startMs;
-  const from = days === null ? first : Math.max(first, Math.min(startMs, todayMs) - days * DAY_MS);
-  const to = Math.max(checkMs ?? 0, todayMs) + DAY_MS;
-  const data = points.filter((p) => p.t >= from);
-  const hasNav = data.some((p) => p.nav !== undefined);
+  // While writing, leave three months ahead so there is room to pick a check date.
+  const end = Math.max(checkMs ?? 0, todayMs + (pick ? 92 * DAY_MS : 0)) + DAY_MS;
+  const preset = { from: days === null ? first : Math.max(first, Math.min(startMs, todayMs) - days * DAY_MS), to: end };
+  const win = picked && range === null ? moveWindow(picked, 0, 'pan', first, end, 0) : preset;
+  const { from, to } = win;
+  const shown = points.filter((p) => p.t >= from && p.t <= to);
+  const rows = toRows(shown);
+  const hasNav = shown.some((p) => p.nav !== undefined);
+
+  const values = shown.flatMap((p) => [p.price, p.nav]).filter((v): v is number => v !== undefined);
+  const ticks = yTicks(Math.max(...values, targetUsd ?? 0, Number.EPSILON) * 1.05);
+  const top = ticks[ticks.length - 1] ?? 1;
+  const yOf = (v: number) => TOP + plot * (1 - v / top);
+
+  const lastPrice = shown.findLast((p) => p.price !== undefined)?.price;
+  const lastNav = shown.findLast((p) => p.nav !== undefined)?.nav;
+  const priceColor =
+    lastPrice !== undefined && lastNav !== undefined ? (lastPrice >= lastNav ? C.premium : C.discount) : C.ink;
+  // The call itself: from the price when it starts to the target on the check date.
+  const startPrice = points.findLast((p) => p.price !== undefined && p.t <= startMs)?.price;
+  const path =
+    targetUsd !== null && checkMs !== null && startPrice !== undefined
+      ? ([
+          { x: startMs, y: startPrice },
+          { x: checkMs, y: targetUsd },
+        ] as const)
+      : null;
+  const pathColor = path && path[1].y < path[0].y ? C.discount : C.premium;
+  const navNow = points.findLast((p) => p.nav !== undefined)?.nav;
+  const projected =
+    path && navNow !== undefined ? projection(points[points.length - 1]?.t ?? startMs, navNow, path) : [];
+  const data = [...rows, ...projected];
+  const marker = (value: string, position: 'insideTopLeft' | 'insideTopRight') =>
+    ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
 
   return (
-    <div className='space-y-3'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-general-muted-foreground text-xs'>
-          <span className='flex items-center gap-1.5'>
-            <span className='h-0.5 w-3 bg-general-foreground' /> Price (CoinGecko)
-          </span>
-          {hasNav && (
-            <span className='flex items-center gap-1.5'>
-              <span className='h-0.5 w-3 bg-data-blue' /> NAV/AS (01Resolved)
-            </span>
-          )}
-          {targetUsd !== null && (
-            <span className='flex items-center gap-1.5'>
-              <span className='w-3 border-[#31BA7C] border-t border-dashed' /> Target
-            </span>
-          )}
-        </div>
-        <div className='flex gap-1'>
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type='button'
-              aria-pressed={range === r.key}
-              onClick={() => setRange(r.key)}
-              className={cn(
-                'rounded-sm px-2 py-0.5 font-medium text-xs',
-                range === r.key ? 'bg-general-secondary text-general-foreground' : 'text-general-muted-foreground'
-              )}
-            >
-              {r.key}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className='h-72 w-full'>
-        <ResponsiveContainer>
-          <ComposedChart data={data} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke='#f5f5f5' />
-            <XAxis
-              dataKey='t'
-              type='number'
-              domain={[from, to]}
-              allowDataOverflow
-              tickFormatter={(t: number) => axisDate.format(t)}
-              tick={tick}
-              tickLine={false}
-              axisLine={{ stroke: '#e5e5e5' }}
-              minTickGap={40}
-            />
-            <YAxis
-              orientation='right'
-              domain={['auto', 'auto']}
-              tickFormatter={(v: number) => `$${Number(v.toPrecision(3))}`}
-              tick={tick}
-              tickLine={false}
-              axisLine={false}
-              width={64}
-            />
-            <Tooltip
-              labelFormatter={(t) => date(new Date(Number(t)).toISOString())}
-              formatter={(v, name) => [usd(Number(v)), name === 'nav' ? 'NAV/AS' : 'Price']}
-              contentStyle={{ borderRadius: 8, border: '1px solid #e5e5e5', fontSize: 12 }}
-            />
-            {checkMs !== null && (
-              <ReferenceArea x1={startMs} x2={checkMs} fill='#f5f5f5' fillOpacity={0.8} ifOverflow='extendDomain' />
-            )}
-            {targetUsd !== null && (
-              <ReferenceLine
-                y={targetUsd}
-                stroke='#31BA7C'
-                strokeDasharray='4 4'
-                ifOverflow='extendDomain'
-                label={{
-                  value: `Target ${usd(targetUsd)}`,
-                  position: 'insideBottomLeft',
-                  fontSize: 11,
-                  fill: '#31BA7C',
+    <div className='flex flex-1 flex-col gap-4'>
+      <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
+        <div className='flex'>
+          <div className='flex h-9 flex-none overflow-x-scroll rounded-[0.75rem] bg-general-accent p-0.75 shadow-[0rem_0rem_1.25rem_.125rem_rgba(185_185_185_0.25)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                type='button'
+                aria-pressed={range === r.key}
+                onClick={() => {
+                  setRange(r.key);
+                  setPicked(null);
                 }}
-              />
-            )}
-            <ReferenceLine x={startMs} stroke='#a3a3a3' label={markerLabel(startLabel)} />
-            {Math.abs(todayMs - startMs) > DAY_MS && (
-              <ReferenceLine x={todayMs} stroke='#d4d4d4' label={markerLabel('Today')} />
-            )}
-            {checkMs !== null && (
-              <ReferenceLine x={checkMs} stroke='#0a0a0a' label={markerLabel('Check date', 'insideBottomRight')} />
-            )}
-            {hasNav && (
-              <Line
-                dataKey='nav'
-                stroke='#546bf5'
-                strokeWidth={1.25}
-                dot={false}
-                connectNulls
-                isAnimationActive={false}
-              />
-            )}
-            <Line
-              dataKey='price'
-              stroke='#0a0a0a'
-              strokeWidth={1.5}
-              dot={false}
-              connectNulls
-              isAnimationActive={false}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
+                className='relative z-0 flex flex-1 cursor-pointer items-center justify-center rounded-lg px-2.5 py-1.5 transition-all'
+              >
+                <p
+                  className={cn(
+                    'whitespace-nowrap font-medium font-open-sauce-one text-sm leading-normal',
+                    range === r.key ? 'text-general-foreground' : 'text-general-muted-foreground'
+                  )}
+                >
+                  {r.key}
+                </p>
+                {range === r.key && <div className='absolute z-[-1] h-full w-full rounded-lg bg-general-background' />}
+              </button>
+            ))}
+          </div>
+        </div>
+        {pick && <Steps step={pick.step} />}
+        {action}
       </div>
+
+      <div ref={box} className='relative flex flex-1 font-open-sauce-one' style={{ minHeight: MIN_HEIGHT }}>
+        <div className='relative min-w-0 flex-1'>
+          {/* Absolute, so the chart fills the box's height without setting it. */}
+          <div className='absolute inset-0'>
+            <ResponsiveContainer width='100%' height='100%'>
+              <ComposedChart data={data} margin={{ top: TOP, right: 8, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id='nav-price-premium-gradient' x1='0' y1='0' x2='0' y2='1'>
+                    <stop offset='0%' stopColor={C.premium} />
+                    <stop offset='100%' stopColor={C.premiumLight} />
+                  </linearGradient>
+                  <linearGradient id='nav-price-discount-gradient' x1='0' y1='0' x2='0' y2='1'>
+                    <stop offset='0%' stopColor={C.discountLight} />
+                    <stop offset='100%' stopColor={C.discount} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke={C.grid} />
+                <XAxis
+                  dataKey='t'
+                  type='number'
+                  domain={[from, to]}
+                  allowDataOverflow
+                  tickFormatter={(t: number) => axisDate.format(t)}
+                  tick={{ fontSize: 10, fill: C.muted }}
+                  tickLine={false}
+                  axisLine={false}
+                  height={X_AXIS}
+                  tickMargin={10}
+                  minTickGap={48}
+                />
+                <YAxis
+                  domain={[0, top]}
+                  ticks={ticks}
+                  tickFormatter={(v: number) => `$${v.toFixed(2)}`}
+                  tick={{ fontSize: 10, fill: C.ink }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={48}
+                />
+                <Tooltip
+                  labelFormatter={(t) => date(new Date(Number(t)).toISOString())}
+                  formatter={(v, name) => [usd(Number(v)), name]}
+                  contentStyle={{
+                    borderRadius: 6,
+                    border: '1px solid var(--general-border)',
+                    background: 'var(--general-background)',
+                    fontSize: 12,
+                  }}
+                />
+                {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.band} fillOpacity={0.9} />}
+                <ReferenceLine x={startMs} stroke={C.guide} label={marker(startLabel, 'insideTopLeft')} />
+                {Math.abs(todayMs - startMs) > DAY_MS && (
+                  <ReferenceLine
+                    x={todayMs}
+                    stroke={C.guide}
+                    strokeDasharray='3 3'
+                    label={marker('Today', 'insideTopLeft')}
+                  />
+                )}
+                {checkMs !== null && (
+                  <ReferenceLine x={checkMs} stroke={C.ink} label={marker('Target date', 'insideTopRight')} />
+                )}
+                {projected.length > 0 && (
+                  <>
+                    <Area
+                      dataKey='projDiscountBand'
+                      fill='url(#nav-price-discount-gradient)'
+                      fillOpacity={0.12}
+                      stroke='none'
+                      isAnimationActive={false}
+                      tooltipType='none'
+                    />
+                    <Area
+                      dataKey='projPremiumBand'
+                      fill='url(#nav-price-premium-gradient)'
+                      fillOpacity={0.12}
+                      stroke='none'
+                      isAnimationActive={false}
+                      tooltipType='none'
+                    />
+                    <Line
+                      dataKey='projNav'
+                      stroke={C.nav}
+                      strokeWidth={1.5}
+                      strokeDasharray='6 4'
+                      dot={false}
+                      isAnimationActive={false}
+                      tooltipType='none'
+                    />
+                  </>
+                )}
+                {hasNav && (
+                  <Area
+                    dataKey='discountBand'
+                    fill='url(#nav-price-discount-gradient)'
+                    fillOpacity={0.25}
+                    stroke='none'
+                    isAnimationActive={false}
+                    tooltipType='none'
+                  />
+                )}
+                {hasNav && (
+                  <Area
+                    dataKey='premiumBand'
+                    fill='url(#nav-price-premium-gradient)'
+                    fillOpacity={0.25}
+                    stroke='none'
+                    isAnimationActive={false}
+                    tooltipType='none'
+                  />
+                )}
+                {hasNav && (
+                  <Line
+                    dataKey='nav'
+                    name='NAV/AS'
+                    stroke={C.nav}
+                    strokeWidth={1.5}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                )}
+                {hasNav && (
+                  <Line
+                    dataKey='discount'
+                    stroke={C.discount}
+                    strokeWidth={1.75}
+                    dot={false}
+                    isAnimationActive={false}
+                    tooltipType='none'
+                  />
+                )}
+                {hasNav && (
+                  <Line
+                    dataKey='premium'
+                    stroke={C.premium}
+                    strokeWidth={1.75}
+                    dot={false}
+                    isAnimationActive={false}
+                    tooltipType='none'
+                  />
+                )}
+                <Line
+                  dataKey='price'
+                  name='Token Price'
+                  stroke={hasNav ? 'none' : C.ink}
+                  strokeWidth={1.75}
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+                {targetUsd !== null && path === null && (
+                  <ReferenceLine y={targetUsd} stroke={C.ink} strokeDasharray='4 4' />
+                )}
+                {path && <ReferenceLine segment={path} stroke={pathColor} strokeWidth={1.5} strokeDasharray='6 4' />}
+                {path && (
+                  <ReferenceDot
+                    x={path[1].x}
+                    y={path[1].y}
+                    r={4}
+                    fill='var(--general-background)'
+                    stroke={pathColor}
+                    strokeWidth={1.5}
+                  />
+                )}
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          {pick && (
+            <Picker
+              pick={pick}
+              from={from}
+              to={to}
+              top={top}
+              todayMs={todayMs}
+              priceUsd={points.findLast((p) => p.price !== undefined)?.price ?? null}
+              checkMs={checkMs}
+              plot={plot}
+            />
+          )}
+        </div>
+        <div className='relative z-10 shrink-0 font-open-sauce-one' style={{ width: 60 }}>
+          {lastPrice !== undefined && (
+            <Pill value={lastPrice} color={priceColor} label='Token Price' top={yOf(lastPrice)} />
+          )}
+          {lastNav !== undefined && <Pill value={lastNav} color={C.nav} label='NAV/AS' top={yOf(lastNav)} />}
+          {targetUsd !== null && <Pill value={targetUsd} color={C.ink} label='Target price' top={yOf(targetUsd)} />}
+        </div>
+      </div>
+
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+        {hasNav && (
+          <LegendItem
+            label='NAV/AS'
+            swatch={
+              <span className='flex size-5.5 shrink-0 items-center justify-center rounded-full border border-general-border'>
+                <Dash color={C.nav} />
+              </span>
+            }
+          />
+        )}
+        {projected.length > 0 && (
+          <LegendItem
+            label='Projected NAV/AS'
+            swatch={
+              <span className='flex size-5.5 shrink-0 items-center justify-center rounded-full border border-general-border'>
+                <span className='w-2.5 border-t border-dashed' style={{ borderColor: C.nav }} />
+              </span>
+            }
+          />
+        )}
+        <LegendItem
+          label='Token Price'
+          swatch={
+            <span className={swatchFrame}>
+              {hasNav && <Dash color={C.discount} />}
+              <Dash color={hasNav ? C.premium : C.ink} />
+            </span>
+          }
+        />
+        {hasNav && (
+          <LegendItem
+            label='Prem/Disc'
+            swatch={
+              <span className={swatchFrame}>
+                <span
+                  className='size-3 shrink-0 rounded-full opacity-25'
+                  style={{ background: `linear-gradient(to bottom, ${C.discountLight}, ${C.discount})` }}
+                />
+                <span
+                  className='size-3 shrink-0 rounded-full opacity-25'
+                  style={{ background: `linear-gradient(to bottom, ${C.premiumLight}, ${C.premium})` }}
+                />
+              </span>
+            }
+          />
+        )}
+        {targetUsd !== null && (
+          <LegendItem
+            label={path ? 'Call' : 'Target price'}
+            swatch={
+              <span className={swatchFrame}>
+                <span
+                  className='w-3 border-t border-dashed'
+                  style={{ borderColor: path ? pathColor : 'var(--general-foreground)' }}
+                />
+              </span>
+            }
+          />
+        )}
+      </div>
+
+      <Timeline
+        points={points}
+        min={first}
+        max={end}
+        win={win}
+        onChange={(w) => {
+          setRange(null);
+          setPicked(w);
+        }}
+      />
+    </div>
+  );
+}
+
+/** 01Resolved's timeline under the chart: the whole price history, with a selection to drag or resize. */
+function Timeline({
+  points,
+  min,
+  max,
+  win,
+  onChange,
+}: {
+  points: readonly ChartPoint[];
+  min: number;
+  max: number;
+  win: Window;
+  onChange: (w: Window) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ mode: 'from' | 'to' | 'pan'; x: number; win: Window } | null>(null);
+  const span = Math.max(max - min, 1);
+  const priced = points.filter((p): p is ChartPoint & { price: number } => p.price !== undefined);
+  const peak = Math.max(...priced.map((p) => p.price), Number.EPSILON);
+  const xOf = (t: number) => ((t - min) / span) * 1000;
+  const yOf = (v: number) => 39 - (v / peak) * 34;
+  const line = priced.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.t).toFixed(1)},${yOf(p.price).toFixed(1)}`).join('');
+  const lastX = priced.length ? xOf(priced[priced.length - 1]?.t ?? min) : 0;
+  const firstX = priced.length ? xOf(priced[0]?.t ?? min) : 0;
+  const left = ((win.from - min) / span) * 100;
+  const width = ((win.to - win.from) / span) * 100;
+
+  const start = (mode: 'from' | 'to' | 'pan') => (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { mode, x: e.clientX, win };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const w = ref.current?.clientWidth;
+    if (!d || !w) return;
+    onChange(moveWindow(d.win, ((e.clientX - d.x) / w) * span, d.mode, min, max, DAY_MS));
+  };
+  const end = () => {
+    drag.current = null;
+  };
+  const handle = (side: 'from' | 'to') => (
+    <div
+      role='slider'
+      aria-label={side === 'from' ? 'Start of range' : 'End of range'}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={side === 'from' ? win.from : win.to}
+      tabIndex={0}
+      onPointerDown={start(side)}
+      onPointerMove={move}
+      onPointerUp={end}
+      className={cn(
+        '-translate-y-1/2 absolute top-1/2 flex h-5 w-2 cursor-ew-resize touch-none items-center justify-center gap-px rounded-xs border border-[#A3A3A3] bg-general-background',
+        side === 'from' ? '-translate-x-1/2 left-0' : 'right-0 translate-x-1/2'
+      )}
+    >
+      <span className='h-2 w-px bg-[#A3A3A3]' />
+    </div>
+  );
+
+  return (
+    <div ref={ref} className='relative h-10 w-full select-none'>
+      <svg aria-hidden='true' viewBox='0 0 1000 40' preserveAspectRatio='none' className='absolute inset-0 size-full'>
+        {line && (
+          <>
+            <path d={`${line}L${lastX.toFixed(1)},40L${firstX.toFixed(1)},40Z`} fill='var(--chart-axis)' />
+            <path d={line} fill='none' stroke='#A3A3A3' strokeWidth={1.5} vectorEffect='non-scaling-stroke' />
+          </>
+        )}
+      </svg>
+      <div
+        onPointerDown={start('pan')}
+        onPointerMove={move}
+        onPointerUp={end}
+        className='absolute inset-y-0 cursor-grab touch-none rounded-[4px] border border-[#A3A3A3] bg-[#A3A3A31A] active:cursor-grabbing'
+        style={{ left: `${left}%`, width: `${width}%` }}
+      >
+        {handle('from')}
+        {handle('to')}
+      </div>
+    </div>
+  );
+}
+
+const STEPS = [
+  { key: 'level', label: 'Target Price' },
+  { key: 'date', label: 'Set Date' },
+  { key: 'publish', label: 'Publish Thesis' },
+] as const;
+
+/** The two picking steps above the chart: done, current or still to come. */
+function Steps({ step }: { step: PickStep }) {
+  const at = step === 'level' ? 0 : step === 'date' ? 1 : 2;
+  return (
+    <ol className='hidden items-center gap-2 xl:flex'>
+      {STEPS.map((s, i) => (
+        <li key={s.key} className='flex items-center gap-2'>
+          {i > 0 && <ChevronRight className='size-3.5 text-general-muted-foreground' />}
+          <span
+            className={cn(
+              'flex size-5 shrink-0 items-center justify-center rounded-full border font-medium font-open-sauce-one text-[0.688rem]',
+              i < at
+                ? 'border-semantic-success-foreground text-semantic-success-foreground'
+                : i === at
+                  ? 'animate-pulse border-general-foreground text-general-foreground'
+                  : 'border-general-border text-general-muted-foreground'
+            )}
+          >
+            {i < at ? <Check className='size-3' /> : i + 1}
+          </span>
+          <p
+            className={cn(
+              'whitespace-nowrap font-open-sauce-one text-xs leading-normal',
+              i === at ? 'text-general-foreground' : 'text-general-muted-foreground'
+            )}
+          >
+            {s.label}
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * A layer over the plot that turns pointer positions into a level and a check date.
+ * It sits exactly on the plot: the y axis is 48px wide and the chart keeps 8px on its right.
+ */
+function Picker({
+  pick,
+  from,
+  to,
+  top,
+  todayMs,
+  priceUsd,
+  checkMs,
+  plot,
+}: {
+  pick: Pick;
+  from: number;
+  to: number;
+  top: number;
+  todayMs: number;
+  priceUsd: number | null;
+  checkMs: number | null;
+  /** Height of the plot area in px. */
+  plot: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef(false);
+  const [hover, setHover] = useState<{ x: number; y: number; w: number } | null>(null);
+
+  const at = (e: PointerEvent<HTMLDivElement>) => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return null;
+    return {
+      x: Math.min(Math.max(e.clientX - r.left, 0), r.width),
+      y: Math.min(Math.max(e.clientY - r.top, 0), r.height),
+      w: r.width,
+    };
+  };
+  const levelAt = (y: number) => snapLevel(top * (1 - y / plot));
+  const timeAt = (x: number, w: number) => from + (x / w) * (to - from);
+  const share = (t: number) => `${((t - from) / (to - from)) * 100}%`;
+  // The first click sets the price. After that, a click or drag anywhere moves the
+  // call there: the height sets the price, the position sets the date.
+  const both = pick.step !== 'level';
+  const apply = (p: { x: number; y: number; w: number }) => {
+    pick.onLevel(levelAt(p.y));
+    if (both) pick.onDate(snapDay(timeAt(p.x, p.w), todayMs, to - DAY_MS));
+  };
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const p = at(e);
+    if (!p) return;
+    apply(p);
+    if (!both) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = true;
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const p = at(e);
+    setHover(p);
+    if (p && drag.current) apply(p);
+  };
+
+  const hoverLevel = hover ? levelAt(hover.y) : null;
+  const hoverTime = hover ? Math.max(timeAt(hover.x, hover.w), todayMs + DAY_MS) : null;
+  const tag =
+    'absolute z-10 whitespace-nowrap rounded-[3px] bg-general-foreground px-1.5 py-0.5 font-medium font-open-sauce-one text-[0.688rem] text-general-background';
+
+  return (
+    <div
+      ref={ref}
+      role='application'
+      aria-label='Click to set the price, then click or drag anywhere to move the price and date'
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={() => {
+        drag.current = false;
+      }}
+      onPointerLeave={() => !drag.current && setHover(null)}
+      className={cn(
+        'absolute touch-none select-none',
+        both ? 'cursor-crosshair active:cursor-grabbing' : 'cursor-crosshair'
+      )}
+      style={{ top: TOP, height: plot, left: 48, right: 8 }}
+    >
+      {hover && hoverLevel !== null && (
+        <>
+          <div
+            className='pointer-events-none absolute inset-x-0 border-general-foreground border-t border-dashed'
+            style={{ top: hover.y }}
+          />
+          <span className={cn(tag, '-translate-y-1/2 right-1')} style={{ top: hover.y }}>
+            {usd(hoverLevel)}
+            {priceUsd ? ` · ${pct(requiredMove(priceUsd, hoverLevel), true)}` : ''}
+          </span>
+        </>
+      )}
+      {hover && both && hoverTime !== null && (
+        <>
+          <div
+            className='pointer-events-none absolute inset-y-0 border-general-foreground border-l border-dashed'
+            style={{ left: share(hoverTime) }}
+          />
+          <span className={cn(tag, '-translate-x-1/2 bottom-1')} style={{ left: share(hoverTime) }}>
+            {date(snapDay(hoverTime, todayMs, to - DAY_MS))}
+          </span>
+        </>
+      )}
+      {!hover && pick.step === 'level' && (
+        <span
+          className={cn(tag, '-translate-x-1/2 -translate-y-1/2 pointer-events-none top-1/2 animate-pulse')}
+          style={{ left: share(todayMs + (to - todayMs) / 2) }}
+        >
+          Click to set your price
+        </span>
+      )}
+      {checkMs !== null && pick.step !== 'level' && (
+        <div
+          className={cn(
+            '-translate-x-1/2 pointer-events-none absolute bottom-6 flex h-5 w-2 items-center justify-center rounded-xs border border-general-foreground bg-general-background',
+            pick.step === 'date' && 'animate-pulse'
+          )}
+          style={{ left: share(checkMs) }}
+        >
+          <span className='h-2 w-px bg-general-foreground' />
+        </div>
+      )}
     </div>
   );
 }

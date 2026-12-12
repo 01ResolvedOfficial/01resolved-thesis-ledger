@@ -1,5 +1,4 @@
 import { chartPoints, loadProject } from '@/features/theses/load';
-import { SectionHeading, TextLink } from '@/features/theses/ui';
 import { Wallets } from '@/features/theses/Wallets';
 import { WriteThesis } from '@/features/theses/WriteThesis';
 import { dayOf } from '@/lib/days';
@@ -19,16 +18,6 @@ export default async function NewThesisPage({ params }: { params: Promise<{ slug
 
   return (
     <div className='space-y-6 py-4 md:py-6'>
-      <div className='space-y-2'>
-        <TextLink href={`/${slug}/theses`} className='text-general-muted-foreground text-sm'>
-          ← All theses
-        </TextLink>
-        <SectionHeading>Write a thesis on {project.symbol}</SectionHeading>
-        <p className='max-w-2xl text-general-muted-foreground text-sm'>
-          Name a price and a date. On the check date the call is scored against the CoinGecko price at 00:00 UTC. Your
-          wallet signs the call, and what you held when you posted is saved with it.
-        </p>
-      </div>
       <Wallets>
         <WriteThesis
           project={project}

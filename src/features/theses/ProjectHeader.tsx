@@ -1,24 +1,49 @@
-// Project identity, market stats and tabs, laid out as 01resolved-web's ProjectOverview.
+// Project identity, market stats and tabs, with the markup 01resolved.com renders for its project header.
 // Price and 24H come from CoinGecko; FDV, NAV/AS and Prem/Disc from 01Resolved.
 
-import { ChartColumn, Diamond, Eye, FileText, Landmark, ScrollText, Target } from 'lucide-react';
+import {
+  ChartColumn,
+  Eye,
+  FileText,
+  Gem,
+  Landmark,
+  MessageSquare,
+  ScrollText,
+  SquareArrowOutUpRight,
+} from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Project } from '@/adapters/project-data';
 import { pct, usd, usdCompact } from './format';
-import { cn } from './ui';
+import { StickyHeader } from './StickyHeader';
+import { buttonClass, cn } from './ui';
+
+const TEXT = 'selection:bg-[#004386] selection:text-white font-open-sauce-one';
 
 const change = (n: number | null | undefined) =>
-  cn(n != null && n > 0 && 'text-semantic-success-foreground', n != null && n < 0 && 'text-semantic-error-foreground');
+  n != null && n > 0 ? 'text-semantic-success-foreground' : n != null && n < 0 ? 'text-semantic-error-foreground' : '';
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <dl className='flex min-w-0 flex-col gap-0.5 rounded-[0.563rem] border border-general-border bg-general-background px-3.5 py-3 md:justify-between md:gap-1 md:rounded-none md:border-0 md:bg-transparent md:p-0'>
-      <dt className='truncate text-general-muted-foreground text-sm'>{label}</dt>
-      <dd className='min-w-0 font-semibold text-base text-general-foreground tabular-nums'>{children}</dd>
+      <dt className='flex min-w-0 items-center gap-1.5 max-md:justify-between'>
+        <p className={cn(TEXT, 'truncate text-general-muted-foreground text-sm leading-normal')}>{label}</p>
+      </dt>
+      <dd className='min-w-0'>{children}</dd>
     </dl>
   );
 }
+
+const Value = ({ className, children }: { className?: string; children: ReactNode }) => (
+  <p className={cn('text-general-foreground', TEXT, 'font-semibold text-base', className)}>{children}</p>
+);
+
+const Compact = ({ label, className, children }: { label: string; className?: string; children: ReactNode }) => (
+  <div className='flex items-baseline gap-1.5 whitespace-nowrap'>
+    <p className={cn(TEXT, 'text-general-muted-foreground text-sm leading-normal')}>{label}</p>
+    <p className={cn('text-general-foreground', TEXT, 'font-semibold text-sm leading-normal', className)}>{children}</p>
+  </div>
+);
 
 const Divider = () => <div className='hidden w-px self-stretch bg-general-border md:block' />;
 
@@ -34,87 +59,176 @@ export function ProjectHeader({
   const site = `https://01resolved.com/${project.slug}`;
   const tabs = [
     { label: 'Overview', href: `${site}/overview`, icon: <Eye className='size-4' /> },
-    { label: 'Financials', href: `${site}/financials`, icon: <Diamond className='size-4' /> },
+    { label: 'Financials', href: `${site}/financials`, icon: <Gem className='size-4' /> },
     { label: 'Proposals', href: `${site}/proposals`, icon: <ScrollText className='size-3.5' /> },
     { label: 'Rights', href: `${site}/rights`, icon: <Landmark className='size-3.5' /> },
     { label: 'Reports', href: `${site}/reports`, icon: <FileText className='size-3.5' /> },
     { label: 'Holders', href: `${site}/holders`, icon: <ChartColumn className='size-3.5' /> },
-    { label: 'Theses', href: `/${project.slug}/theses`, icon: <Target className='size-4' />, active: true },
+    { label: 'Theses', href: `/${project.slug}/theses`, icon: <MessageSquare className='size-3.5' />, active: true },
   ];
 
   return (
-    <div className='border-b border-b-general-border bg-background'>
-      <div className='container relative flex flex-col gap-2 overflow-hidden pt-5 md:gap-6 md:pt-8'>
+    <StickyHeader>
+      <div className='container relative flex flex-col items-stretch justify-start gap-2 overflow-hidden pt-5 md:gap-6 md:pt-8'>
         <div className='flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between xl:gap-8'>
           <div className='flex min-w-0 shrink-0 items-center gap-3 sm:gap-4'>
             {project.imageUrl && (
-              // biome-ignore lint/performance/noImgElement: remote project logos, as on 01resolved.com
-              <img
-                src={project.imageUrl}
-                alt={`${project.name} logo`}
-                width={62}
-                height={62}
-                referrerPolicy='no-referrer'
-                className='size-16 rounded-xl border border-general-border bg-general-background object-contain shadow-xs'
-              />
+              <div className='flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-general-border bg-general-background shadow-xs'>
+                {/* biome-ignore lint/performance/noImgElement: remote project logos, as on 01resolved.com */}
+                <img
+                  src={project.imageUrl}
+                  alt={`${project.name} logo`}
+                  width={62}
+                  height={62}
+                  referrerPolicy='no-referrer'
+                  className='object-contain'
+                />
+              </div>
             )}
-            <div className='flex min-w-0 items-center gap-2'>
-              <h1 className='truncate font-semibold text-2xl text-general-foreground'>{project.name}</h1>
-              <span className='shrink-0 rounded-sm bg-general-background-alt px-2 py-0.5 font-medium text-general-muted-foreground text-xs leading-normal'>
-                {project.symbol}
-              </span>
+            <div className='min-w-0 flex-1 space-y-2'>
+              <div className='flex min-w-0 items-center gap-2'>
+                <h1 className='min-w-0'>
+                  <p
+                    className={cn(
+                      'text-general-foreground',
+                      TEXT,
+                      'truncate font-semibold text-2xl md:font-semibold md:text-2xl'
+                    )}
+                  >
+                    {project.name}
+                  </p>
+                </h1>
+                <p
+                  className={cn(
+                    TEXT,
+                    'shrink-0 rounded-sm bg-general-background-alt px-2 py-0.5 font-medium text-general-muted-foreground text-xs leading-normal'
+                  )}
+                >
+                  {project.symbol}
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className='grid w-full min-w-0 grid-cols-2 gap-3 md:flex md:w-auto md:items-stretch md:gap-6'>
-            <Stat label='Price (USD)'>
-              <span className='flex flex-wrap items-baseline gap-x-1.5'>
-                {priceUsd === null ? '—' : usd(priceUsd)}
-                {change24hPct !== null && (
-                  <span className='inline-flex items-baseline gap-1 font-medium text-xs'>
-                    <span className={change(change24hPct)}>{pct(change24hPct / 100, true, 2)}</span>
-                    <span className='font-normal text-general-muted-foreground'>24H</span>
-                  </span>
-                )}
-              </span>
-            </Stat>
-            <Divider />
-            <Stat label='FDV'>{project.fdvUsd === null ? '—' : usdCompact(project.fdvUsd)}</Stat>
-            <Divider />
-            <Stat label='NAV/AS'>{project.navAsUsd === null ? '—' : usd(project.navAsUsd)}</Stat>
-            <Divider />
-            <Stat label='Prem/Disc'>
-              <span className={change(project.premiumPct)}>
-                {project.premiumPct === null ? '—' : pct(project.premiumPct / 100, true, 2)}
-              </span>
-            </Stat>
+          <div className='flex min-w-0'>
+            <div className='grid w-full min-w-0 grid-cols-2 gap-3 md:flex md:w-auto md:items-stretch md:gap-6'>
+              <Stat label='Price (USD)'>
+                <div className='flex flex-wrap items-baseline gap-x-1.5'>
+                  <Value>{priceUsd === null ? '—' : usd(priceUsd)}</Value>
+                  {change24hPct !== null && (
+                    <div className='inline-flex items-baseline gap-1'>
+                      <p className={cn(TEXT, 'font-medium text-xs leading-normal', change(change24hPct))}>
+                        {pct(change24hPct / 100, true, 2)}
+                      </p>
+                      <p className={cn(TEXT, 'text-general-muted-foreground text-xs leading-normal')}>24H</p>
+                    </div>
+                  )}
+                </div>
+              </Stat>
+              <Divider />
+              <Stat label='FDV'>
+                <Value>{project.fdvUsd === null ? '—' : usdCompact(project.fdvUsd)}</Value>
+              </Stat>
+              <Divider />
+              <Stat label='NAV/AS'>
+                <Value>{project.navAsUsd === null ? '—' : usd(project.navAsUsd)}</Value>
+              </Stat>
+              <Divider />
+              <Stat label='Prem/Disc'>
+                <Value className={change(project.premiumPct)}>
+                  {project.premiumPct === null ? '—' : pct(project.premiumPct / 100, true, 2)}
+                </Value>
+              </Stat>
+            </div>
           </div>
         </div>
 
-        <nav className='md:-mt-3 flex md:h-12 md:items-end'>
-          <div className='flex h-[2.813rem] flex-1 overflow-x-scroll p-0.25 [scrollbar-width:none] md:flex-none [&::-webkit-scrollbar]:hidden'>
-            {tabs.map((tab) => (
-              <Link
-                key={tab.label}
-                href={tab.href}
-                aria-current={tab.active ? 'page' : undefined}
-                className='relative z-0 flex flex-1 items-center justify-center rounded-lg px-4 py-3'
-              >
-                <span
-                  className={cn(
-                    'flex flex-nowrap items-center gap-2 font-medium text-sm leading-normal',
-                    tab.active ? 'text-general-foreground' : 'text-general-muted-foreground'
-                  )}
-                >
-                  {tab.icon}
-                  {tab.label}
-                </span>
-                {tab.active && <span className='absolute bottom-0 z-[-1] h-px w-full bg-general-foreground' />}
-              </Link>
-            ))}
+        <div className='md:-mt-3 flex flex-col gap-3 md:h-12 md:flex-row md:items-end md:justify-between md:gap-6 group-data-[stuck=true]:md:items-center'>
+          <div className='order-2 hidden min-w-0 items-center gap-2.5 md:order-1 group-data-[stuck=true]:md:flex'>
+            {project.imageUrl && (
+              <div className='flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-general-border bg-general-background'>
+                {/* biome-ignore lint/performance/noImgElement: remote project logos, as on 01resolved.com */}
+                <img
+                  src={project.imageUrl}
+                  alt={`${project.name} logo`}
+                  width={28}
+                  height={28}
+                  referrerPolicy='no-referrer'
+                  className='object-contain'
+                />
+              </div>
+            )}
+            <p className={cn('text-general-foreground', TEXT, 'truncate font-semibold text-base')}>{project.name}</p>
+            <p
+              className={cn(
+                TEXT,
+                'shrink-0 rounded-sm bg-general-background-alt px-2 py-0.5 font-medium text-general-muted-foreground text-xs leading-normal'
+              )}
+            >
+              {project.symbol}
+            </p>
           </div>
-        </nav>
+          <div className='order-3 hidden min-w-0 flex-1 justify-end group-data-[stuck=true]:xl:flex'>
+            <div className='flex items-center gap-4'>
+              <Compact label='Price (USD)'>{priceUsd === null ? '—' : usd(priceUsd)}</Compact>
+              <div className='h-4 w-px bg-general-border' />
+              <Compact label='NAV/AS'>{project.navAsUsd === null ? '—' : usd(project.navAsUsd)}</Compact>
+              <div className='h-4 w-px bg-general-border' />
+              <Compact label='Prem/Disc' className={change(project.premiumPct)}>
+                {project.premiumPct === null ? '—' : pct(project.premiumPct / 100, true, 2)}
+              </Compact>
+            </div>
+          </div>
+          <nav className='order-2 min-w-0 overflow-x-auto [scrollbar-width:none] md:order-1 group-data-[stuck=true]:md:hidden'>
+            <div className='flex'>
+              <div className='flex h-[2.813rem] flex-1 overflow-x-scroll p-0.25 shadow-[0rem_0rem_1.25rem_.125rem_rgba(185_185_185_0.25)] [scrollbar-width:none] md:flex-none [&::-webkit-scrollbar]:hidden'>
+                {tabs.map((tab) => (
+                  <Link
+                    key={tab.label}
+                    href={tab.href}
+                    aria-current={tab.active ? 'page' : undefined}
+                    className='relative z-0 flex flex-1 cursor-pointer items-center justify-center rounded-lg px-4 py-3 shadow-[0px_0px_20px_2px_rgba(185_185_185_0.25)] transition-all'
+                  >
+                    <div
+                      className={cn(
+                        'flex flex-nowrap items-center justify-start gap-2',
+                        tab.active ? 'text-general-foreground' : 'text-general-muted-foreground'
+                      )}
+                    >
+                      {tab.icon}
+                      <p
+                        className={cn(
+                          TEXT,
+                          'text-nowrap font-medium text-sm leading-normal',
+                          tab.active ? 'text-general-foreground' : 'text-general-muted-foreground'
+                        )}
+                      >
+                        {tab.label}
+                      </p>
+                    </div>
+                    {tab.active && (
+                      <div className='absolute bottom-0 z-[-1] h-px w-full rounded-none bg-general-foreground' />
+                    )}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </nav>
+          <div className='order-1 flex shrink-0 items-center gap-2 md:order-4 md:pb-2.5 group-data-[stuck=true]:md:pb-0'>
+            <a
+              href={`https://jup.ag/tokens/${project.mint}`}
+              target='_blank'
+              rel='noopener noreferrer'
+              className={buttonClass('default', 'default', 'flex-1 md:flex-none')}
+            >
+              <p className={cn(TEXT, 'font-semibold text-general-primary-foreground text-sm leading-normal')}>
+                Buy {project.symbol}
+              </p>
+              <SquareArrowOutUpRight />
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
+    </StickyHeader>
   );
 }

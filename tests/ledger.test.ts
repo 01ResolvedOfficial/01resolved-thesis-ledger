@@ -121,11 +121,12 @@ describe.skipIf(!url)('ledger on Postgres', () => {
     expect(await status(publish(await signed({ handle: 'ana' }), deps))).toBe(409);
   });
 
-  it('rejects stale timestamps, past check dates and non-canonical targets', async () => {
+  it('rejects stale timestamps, past or far-off check dates and non-canonical targets', async () => {
     expect(await status(publish(await signed({ handle: 'v1', postedAt: '2026-12-09T14:00:00.000Z' }), deps))).toBe(400);
     expect(await status(publish(await signed({ handle: 'v2', checkDate: '2026-12-09' }), deps))).toBe(400);
     expect(await status(publish(await signed({ handle: 'v3', targetUsd: '0.30' }), deps))).toBe(400);
     expect(await status(publish(await signed({ handle: 'v4', projectSlug: 'nope' }), deps))).toBe(404);
+    expect(await status(publish(await signed({ handle: 'v5', checkDate: '2028-01-01' }), deps))).toBe(400);
   });
 
   it('refuses UPDATE, DELETE and TRUNCATE on published theses at the database', async () => {

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { MarketDataAdapter } from '@/adapters/market-data';
 import type { ProjectDataAdapter } from '@/adapters/project-data';
 import { isWalletAddress, verifyWalletSignature } from '@/adapters/solana';
-import { canonicalMessage, isDue, normalizeUsd, type SignedCall, score } from '@/lib/calls';
+import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, type SignedCall, score } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
 import { type Position, position } from '@/lib/pnl';
 import { HandleTakenError, insertResult, insertThesis, type Thesis } from '@/lib/theses';
@@ -78,6 +78,9 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
   }
   if (targetUsd !== req.targetUsd) throw new PublishError(400, 'target is not in canonical form');
   if (req.checkDate <= dayOf(deps.nowMs)) throw new PublishError(400, 'check date must be after today (UTC)');
+  if (req.checkDate > latestCheckDate(dayOf(deps.nowMs))) {
+    throw new PublishError(400, 'check date must be within a year of today (UTC)');
+  }
   if (Math.abs(Date.parse(req.postedAt) - deps.nowMs) > MAX_CLOCK_SKEW_MS) {
     throw new PublishError(400, 'signature is too old or from the future, sign again');
   }

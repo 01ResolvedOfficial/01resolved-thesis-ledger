@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalMessage, isDue, normalizeUsd, requiredMove, score } from '@/lib/calls';
+import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, requiredMove, score } from '@/lib/calls';
 import { addDays, dayStartMs, daysBetween } from '@/lib/days';
 import { call } from './fixtures';
 
@@ -67,6 +67,13 @@ describe('00:00 UTC scoring', () => {
   it('computes the required move', () => {
     expect(requiredMove(0.233, 0.3)).toBeCloseTo(0.2876, 4);
     expect(requiredMove(0.233, 0.2)).toBeCloseTo(-0.1416, 4);
+  });
+});
+
+describe('latestCheckDate', () => {
+  it('allows a check date up to 365 days out, across leap years', () => {
+    expect(latestCheckDate('2026-12-12')).toBe('2027-12-12');
+    expect(latestCheckDate('2027-03-01')).toBe('2028-02-29');
   });
 });
 

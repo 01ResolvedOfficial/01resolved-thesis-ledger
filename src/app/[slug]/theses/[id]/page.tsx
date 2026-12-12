@@ -3,7 +3,24 @@ import { CallChart } from '@/features/theses/CallChart';
 import { amount, conditionText, date, pct, share, shortKey, target as targetText, usd } from '@/features/theses/format';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { Pnl, ResultBadge, StanceTag } from '@/features/theses/parts';
-import { Card, num, Row, SectionHeading, Table, Td, TextLink, Th, Tr, toneText } from '@/features/theses/ui';
+import {
+  BackLink,
+  Card,
+  CardLabel,
+  cn,
+  Muted,
+  num,
+  Rule,
+  SectionTitle,
+  StatRow,
+  Table,
+  Td,
+  TextLink,
+  Th,
+  Tr,
+  toneOf,
+  toneText,
+} from '@/features/theses/ui';
 import { requiredMove } from '@/lib/calls';
 import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
@@ -11,16 +28,24 @@ import { livePosition } from '@/lib/ledger';
 import { pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { marketData, projectData } from '@/lib/services';
-import { getThesis } from '@/lib/theses';
+import { getThesis, hitRecords } from '@/lib/theses';
 
-const TRADE_ROWS = 50;
+const TRADE_ROWS = 4;
+const TEXT = 'font-open-sauce-one leading-normal';
 
-export default async function ThesisPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+export default async function ThesisPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<{ trades?: string }>;
+}) {
   const { slug, id } = await params;
+  const allTrades = (await searchParams).trades === 'all';
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
-  const [[t], points, prices, live, trades] = await Promise.all([
+  const [[t], points, prices, live, trades, records] = await Promise.all([
     scored([found]),
     chartPoints(slug, found.mint, spot?.usd ?? null),
     marketData().dailyPrices(found.mint),
@@ -28,73 +53,81 @@ export default async function ThesisPage({ params }: { params: Promise<{ slug: s
     marketData()
       .walletTrades(found.wallet, found.mint, addDays(dayOf(Date.parse(found.postedAt)), -30))
       .catch(() => null),
+    hitRecords(db(), [found.wallet]),
   ]);
   if (!t) notFound();
 
   const target = Number(t.targetUsd);
-  const postedDay = dayOf(Date.parse(t.postedAt));
-  const horizon = daysBetween(postedDay, t.checkDate);
+  const postedMs = Date.parse(t.postedAt);
+  const horizon = daysBetween(dayOf(postedMs), t.checkDate);
   const replay = replayWindows(prices, t.condition, target / t.priceAtPost, horizon);
   const ifHit = live ? pnlAt(live.position, target) : null;
+  const record = records.get(t.wallet);
+  const since = trades?.filter((tr) => Date.parse(tr.at) >= postedMs).length ?? 0;
+  const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
+  const move = requiredMove(spot?.usd ?? t.priceAtPost, target);
 
   return (
     <div className='space-y-6 py-4 md:py-6'>
-      <div className='space-y-2'>
-        <TextLink href={`/${slug}/theses`} className='text-general-muted-foreground text-sm'>
-          ← All theses
-        </TextLink>
-        <div className='flex flex-wrap items-center gap-2'>
-          <StanceTag thesis={t} />
+      <BackLink href={`/${slug}/theses`} />
+      <div className='flex w-full flex-1 flex-col gap-3'>
+        <div className='flex flex-wrap items-center gap-3'>
+          <SectionTitle>{t.title}</SectionTitle>
           <ResultBadge thesis={t} />
+          <StanceTag thesis={t} />
         </div>
-        <h2 className='font-semibold text-2xl text-general-foreground'>{t.title}</h2>
-        <p className='text-general-muted-foreground text-sm'>
-          By <TextLink href={`/${slug}/theses/author/${t.handle}`}>@{t.handle}</TextLink> · Posted {date(t.postedAt)}
-          {t.proposal && (
-            <>
-              {' · On '}
-              <a
-                href={`https://01resolved.com/${slug}/proposals/${t.proposal.publicKey}`}
-                className='text-general-foreground underline-offset-2 hover:underline'
-              >
-                {t.proposal.title}
-              </a>
-            </>
+        <div className={cn(TEXT, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-general-muted-foreground text-xs')}>
+          <TextLink href={`/${slug}/theses/author/${t.handle}`} className='font-medium text-general-foreground text-sm'>
+            @{t.handle}
+          </TextLink>
+          {record && record.checked > 0 && (
+            <span>
+              {record.hits} of {record.checked} hit
+            </span>
           )}
-        </p>
+          <span>Posted {date(t.postedAt)}</span>
+          {t.proposal && (
+            <a
+              href={`https://01resolved.com/${slug}/proposals/${t.proposal.publicKey}`}
+              className='text-general-hyperlink underline-offset-2 hover:underline'
+            >
+              On proposal: {t.proposal.title}
+            </a>
+          )}
+        </div>
       </div>
 
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
-        <div className='min-w-0 space-y-6'>
+      <div className='grid grid-cols-1 gap-4 lg:grid-cols-10'>
+        <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-7'>
           <Card>
             <CallChart
               points={points}
               targetUsd={target}
-              startMs={Date.parse(t.postedAt)}
+              startMs={postedMs}
               startLabel='Posted'
               checkMs={dayStartMs(t.checkDate)}
               todayMs={Date.now()}
             />
           </Card>
 
-          <Card className='space-y-3'>
-            <SectionHeading>Why</SectionHeading>
-            <p className='whitespace-pre-wrap text-general-foreground text-sm leading-6'>{t.body}</p>
+          <Card className='flex flex-col gap-2'>
+            <CardLabel>Why</CardLabel>
+            <p className={cn(TEXT, 'whitespace-pre-wrap text-general-foreground text-sm')}>{t.body}</p>
           </Card>
 
-          <Card className='space-y-3'>
-            <SectionHeading>
-              @{t.handle}&apos;s trades in {t.symbol}
-            </SectionHeading>
-            <p className='text-general-muted-foreground text-xs'>
-              Swaps from 30 days before posting until now, from CoinGecko on-chain data. Transfers are not trades and
-              are not listed.
-            </p>
-            {trades === null ? (
-              <p className='text-general-muted-foreground text-sm'>Trades could not be loaded right now.</p>
-            ) : trades.length === 0 ? (
-              <p className='text-general-muted-foreground text-sm'>No swaps in this period.</p>
-            ) : (
+          <Card className='flex flex-col gap-4'>
+            <div className='flex flex-wrap items-baseline justify-between gap-2'>
+              <CardLabel>Author&apos;s trades in {t.symbol}</CardLabel>
+              <Muted>
+                {trades === null
+                  ? 'Trades could not be loaded right now'
+                  : since === 0
+                    ? 'None since the thesis was posted'
+                    : `${since} since the thesis was posted`}
+              </Muted>
+            </div>
+            {trades !== null && trades.length === 0 && <Muted>No swaps in the 30 days before posting or since.</Muted>}
+            {rows.length > 0 && (
               <Table>
                 <thead>
                   <tr>
@@ -103,123 +136,120 @@ export default async function ThesisPage({ params }: { params: Promise<{ slug: s
                     <Th className='text-right'>Amount</Th>
                     <Th className='text-right'>Price</Th>
                     <Th className='text-right'>Value</Th>
-                    <Th>Venue</Th>
-                    <Th>Tx</Th>
+                    <Th className='text-right'>Venue</Th>
                   </tr>
                 </thead>
-                <tbody>
-                  {trades.slice(0, TRADE_ROWS).map((tr) => (
+                <tbody className='[&_tr:last-child]:border-0'>
+                  {rows.map((tr) => (
                     <Tr key={tr.txHash}>
-                      <Td>{date(tr.at)}</Td>
+                      <Td>
+                        <a href={`https://solscan.io/tx/${tr.txHash}`} className='hover:underline'>
+                          {date(tr.at)}
+                        </a>
+                      </Td>
                       <Td className={toneText[tr.side === 'buy' ? 'positive' : 'negative']}>
                         {tr.side === 'buy' ? 'Buy' : 'Sell'}
                       </Td>
-                      <Td className={num}>{amount(tr.amount)}</Td>
-                      <Td className={num}>{usd(tr.priceUsd)}</Td>
-                      <Td className={num}>{usd(tr.valueUsd)}</Td>
-                      <Td>{tr.venue}</Td>
-                      <Td>
-                        <a
-                          href={`https://solscan.io/tx/${tr.txHash}`}
-                          className='font-mono text-general-muted-foreground text-xs hover:underline'
-                        >
-                          {shortKey(tr.txHash)}
-                        </a>
+                      <Td className={num}>
+                        {amount(tr.amount)} {t.symbol}
                       </Td>
+                      <Td className={num}>{usd(tr.priceUsd)}</Td>
+                      <Td className={cn(num, 'font-medium')}>{usd(tr.valueUsd)}</Td>
+                      <Td className='text-right'>{tr.venue}</Td>
                     </Tr>
                   ))}
                 </tbody>
               </Table>
             )}
-            {trades && trades.length > TRADE_ROWS && (
-              <p className='text-general-muted-foreground text-xs'>
-                Showing the latest {TRADE_ROWS} of {trades.length} swaps.
-              </p>
+            {trades && trades.length > TRADE_ROWS && !allTrades && (
+              <TextLink href={`/${slug}/theses/${t.id}?trades=all`} className='w-fit font-medium text-sm'>
+                Show all {trades.length} trades
+              </TextLink>
             )}
           </Card>
         </div>
 
-        <div className='space-y-6'>
-          <Card className='space-y-2'>
-            <SectionHeading>Call</SectionHeading>
-            <dl className='divide-y divide-general-border'>
-              <Row label='Call'>
-                {t.symbol} {conditionText(t.condition)} {targetText(t.targetUsd)}
-              </Row>
-              <Row label='Scored on'>{date(t.checkDate)}, 00:00 UTC</Row>
-              <Row label='Price at posting'>{usd(t.priceAtPost)}</Row>
-              <Row label='Move needed'>{pct(requiredMove(t.priceAtPost, target), true)}</Row>
+        <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-3'>
+          <Card className='flex flex-col gap-3'>
+            <CardLabel>Call</CardLabel>
+            <p className={cn(TEXT, 'font-semibold text-base text-general-foreground')}>
+              Price {conditionText(t.condition)} {targetText(t.targetUsd)} on {date(t.checkDate)}
+            </p>
+            <div className='flex flex-col gap-2'>
+              <StatRow label='Posted at'>{usd(t.priceAtPost)}</StatRow>
               {t.result ? (
-                <Row label='Price at check'>{usd(t.result.priceAtCheck)}</Row>
+                <>
+                  <StatRow label='Price at check'>{usd(t.result.priceAtCheck)}</StatRow>
+                  <StatRow label='Result'>
+                    <span className={toneText[t.result.result === 'hit' ? 'positive' : 'negative']}>
+                      {t.result.result === 'hit' ? 'Hit' : 'Missed'}
+                    </span>
+                  </StatRow>
+                </>
               ) : (
-                <Row label='Price now'>{spot ? usd(spot.usd) : '—'}</Row>
+                <>
+                  <StatRow label='Today'>{spot ? usd(spot.usd) : '—'}</StatRow>
+                  <StatRow label='Needs'>
+                    <span className={toneText[toneOf(move)]}>{pct(move, true)}</span>
+                  </StatRow>
+                </>
               )}
-              <Row label='Result'>
-                <ResultBadge thesis={t} />
-              </Row>
-            </dl>
-            <p className='text-general-muted-foreground text-xs leading-normal'>
-              {replay.windows > 0
-                ? `On past prices, the same move over ${horizon} days happened in ${replay.hits} of ${replay.windows} windows (${share(replay.hits / replay.windows)}).`
-                : `Not enough price history to replay a ${horizon}-day call.`}
-            </p>
+              <StatRow label='Scored on'>{date(t.checkDate)}, 00:00 UTC</StatRow>
+              <StatRow label='Happened before'>
+                {replay.windows > 0 ? `${share(replay.hits / replay.windows)} of the time` : '—'}
+              </StatRow>
+            </div>
           </Card>
 
-          <Card className='space-y-2'>
-            <SectionHeading>Author&apos;s position</SectionHeading>
-            <p className='pt-1 font-medium text-general-muted-foreground text-xs'>When posted</p>
-            <dl className='divide-y divide-general-border'>
-              <Row label='Held'>
-                {amount(t.holdingAtPost)} {t.symbol}
-              </Row>
-              <Row label='Average buy'>{t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)}</Row>
-              <Row label='Cost known'>{share(t.costKnownAtPost)}</Row>
-            </dl>
-            <p className='pt-2 font-medium text-general-muted-foreground text-xs'>Now</p>
+          <Card className='flex flex-col gap-4'>
+            <CardLabel>Author&apos;s position</CardLabel>
             {live ? (
-              <dl className='divide-y divide-general-border'>
-                <Row label='Holds'>
+              <div className='flex flex-col items-stretch justify-start gap-2'>
+                <StatRow label='Holds'>
                   {amount(live.position.holding)} {t.symbol}
-                </Row>
-                <Row label='Value'>{usd(live.position.valueUsd)}</Row>
-                <Row label='Unrealised PnL'>
+                </StatRow>
+                <StatRow label='Value'>{usd(live.position.valueUsd)}</StatRow>
+                <StatRow label='Cost known for'>{share(live.position.costKnown)} of holding</StatRow>
+                <StatRow label='Average buy'>
+                  {live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}
+                </StatRow>
+                <StatRow label='Unrealised PnL'>
                   <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
-                </Row>
-                <Row label='PnL if the call hits'>
+                </StatRow>
+                <StatRow label='PnL if the call hits'>
                   <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} costKnown={live.position.costKnown} />
-                </Row>
-              </dl>
+                </StatRow>
+                <StatRow label='Last trade'>{trades?.[0] ? date(trades[0].at) : '—'}</StatRow>
+              </div>
             ) : (
-              <p className='text-general-muted-foreground text-sm'>Position could not be loaded right now.</p>
+              <Muted>Position could not be loaded right now.</Muted>
             )}
-            <p className='text-general-muted-foreground text-xs leading-normal'>
-              Cost is known for tokens bought in swaps or the ICO. Tokens that arrived by transfer have no known cost
-              and are left out of PnL.
-            </p>
+            <div className='flex flex-col gap-2'>
+              <StatRow label='Held at posting'>
+                {amount(t.holdingAtPost)} {t.symbol}
+              </StatRow>
+              <StatRow label='Cost known at posting'>{share(t.costKnownAtPost)} of holding</StatRow>
+            </div>
+            <Rule />
+            <Muted>Balance from Solana. Cost from CoinGecko trades signed by this wallet.</Muted>
           </Card>
 
-          <Card className='space-y-2'>
-            <SectionHeading>Signature</SectionHeading>
-            <dl className='divide-y divide-general-border'>
-              <Row label='Wallet'>
-                <a href={`https://solscan.io/account/${t.wallet}`} className='font-mono text-xs hover:underline'>
+          <Card className='flex flex-col gap-3'>
+            <CardLabel>Signature</CardLabel>
+            <div className='flex flex-col items-stretch justify-start gap-2'>
+              <StatRow label='Wallet'>
+                <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
                   {shortKey(t.wallet)}
                 </a>
-              </Row>
-              <Row label='Signature'>
-                <span className='font-mono text-xs'>{shortKey(t.signature)}</span>
-              </Row>
-            </dl>
-            <details className='text-sm'>
-              <summary className='cursor-pointer text-general-muted-foreground'>Signed message</summary>
-              <pre className='mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-general-background-alt p-3 text-xs leading-5'>
+              </StatRow>
+            </div>
+            <details className='group'>
+              <summary className={cn(TEXT, 'cursor-pointer text-general-hyperlink text-sm')}>Signed message</summary>
+              <pre className='mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-general-background-alt p-3 font-open-sauce-one text-xs leading-normal'>
                 {t.message}
               </pre>
-              <p className='mt-2 text-general-muted-foreground text-xs leading-normal'>
-                The server rebuilt this text and checked the wallet&apos;s ed25519 signature before saving it. Saved
-                calls cannot be edited or deleted.
-              </p>
             </details>
+            <Muted>Verified against the wallet&apos;s signature. It cannot be edited or deleted.</Muted>
           </Card>
         </div>
       </div>

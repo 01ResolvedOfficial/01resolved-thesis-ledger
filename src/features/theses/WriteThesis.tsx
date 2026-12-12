@@ -2,20 +2,42 @@
 
 import { useWallet } from '@solana/wallet-adapter-react';
 import bs58 from 'bs58';
+import { Play } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 // Write, preview and sign a thesis. The page sends what the wallet signed; the
 // server rebuilds the same message, verifies it and takes its own position snapshot.
 import type { DailyPrice } from '@/adapters/market-data';
 import type { Project, Proposal } from '@/adapters/project-data';
-import { type Condition, canonicalMessage, normalizeUsd, requiredMove, type SignedCall } from '@/lib/calls';
+import {
+  type Condition,
+  canonicalMessage,
+  latestCheckDate,
+  normalizeUsd,
+  requiredMove,
+  type SignedCall,
+} from '@/lib/calls';
 import { addDays, dayStartMs, daysBetween } from '@/lib/days';
 import { type Position, pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
+import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartPoint } from './CallChart';
 import { amount, conditionText, date, pct, share, shortKey, target as targetText, usd } from './format';
 import { Pnl } from './parts';
-import { Badge, buttonClass, Card, inputClass, Row, SectionHeading } from './ui';
+import {
+  buttonClass,
+  Card,
+  CardLabel,
+  cn,
+  inputClass,
+  labelClass,
+  Muted,
+  PillChoice,
+  Rule,
+  StatRow,
+  textareaClass,
+} from './ui';
 import { Modal, WalletPicker } from './Wallets';
 
 interface Live {
@@ -57,8 +79,17 @@ export function WriteThesis({
 
   const [proposalKey, setProposalKey] = useState('');
   const [condition, setCondition] = useState<Condition>('at_or_above');
+  // A target above today's price is a call that it rises, one below a call that it falls.
+  const setLevel = (text: string) => {
+    setTarget(text);
+    const v = Number(text);
+    if (priceUsd && text !== '' && Number.isFinite(v) && v > 0) {
+      setCondition(v >= priceUsd ? 'at_or_above' : 'at_or_below');
+    }
+  };
   const [target, setTarget] = useState('');
   const [checkDate, setCheckDate] = useState(addDays(today, 30));
+  const [dateSet, setDateSet] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [handleInput, setHandleInput] = useState('');
@@ -90,7 +121,8 @@ export function WriteThesis({
   const targetUsd = canonicalTarget(target);
   const targetNum = targetUsd ? Number(targetUsd) : null;
   const tomorrow = addDays(today, 1);
-  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(checkDate) && checkDate >= tomorrow;
+  const latest = latestCheckDate(today);
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(checkDate) && checkDate >= tomorrow && checkDate <= latest;
   const horizon = dateOk ? daysBetween(today, checkDate) : null;
   const move = targetNum !== null && priceUsd ? requiredMove(priceUsd, targetNum) : null;
   const replay = useMemo(
@@ -103,10 +135,15 @@ export function WriteThesis({
   const ifHit = live && targetNum !== null ? pnlAt(live.position, targetNum) : null;
   const handle = live?.handle ?? handleInput.trim().toLowerCase();
   const proposal = proposals.find((p) => p.publicKey === proposalKey) ?? null;
+  const replayHref = `/${project.slug}/theses/replay${
+    targetUsd && dateOk
+      ? `?condition=${condition}&target=${targetUsd}&to=${today}&from=${addDays(today, -(horizon ?? 30))}`
+      : ''
+  }`;
 
   const problems = [
-    !targetUsd && 'Enter a target price, like 0.25',
-    !dateOk && `Pick a check date from ${date(tomorrow)}`,
+    !targetUsd && 'Pick a target price',
+    !dateOk && `Pick a target date from ${date(tomorrow)} to ${date(latest)}`,
     !title.trim() && 'Add a title',
     !body.trim() && 'Say why',
     wallet && live && !HANDLE.test(handle) && 'Pick a handle: 2 to 20 lowercase letters, digits or _',
@@ -159,170 +196,166 @@ export function WriteThesis({
   }
 
   return (
-    <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'>
-      <div className='min-w-0 space-y-6'>
-        <Card>
-          <CallChart
-            points={points}
-            targetUsd={targetNum}
-            startMs={nowMs}
-            startLabel='Today'
-            checkMs={dateOk ? dayStartMs(checkDate) : null}
-            todayMs={nowMs}
-          />
-        </Card>
-
-        <Card className='space-y-4'>
-          <label className='block space-y-1.5 text-sm'>
-            <span className='text-general-muted-foreground'>About</span>
-            <select value={proposalKey} onChange={(e) => setProposalKey(e.target.value)} className={inputClass}>
-              <option value=''>{project.symbol} price</option>
-              {proposals.map((p) => (
-                <option key={p.publicKey} value={p.publicKey}>
-                  Proposal: {p.title}
-                </option>
-              ))}
-            </select>
-            {proposal && (
-              <span className='block text-general-muted-foreground text-xs'>
-                On a proposal, a call at or above reads as For, at or below as Against.
-              </span>
-            )}
-          </label>
-          <label className='block space-y-1.5 text-sm'>
-            <span className='text-general-muted-foreground'>Title</span>
-            <input
-              value={title}
-              maxLength={120}
-              onChange={(e) => setTitle(e.target.value.replace(/[\r\n]/g, ' '))}
-              placeholder={`Why ${project.symbol} gets there`}
-              className={inputClass}
+    <div className='flex flex-col gap-4'>
+      <div className='grid grid-cols-1 gap-4 lg:grid-cols-10'>
+        <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-7'>
+          <Card className='flex flex-1 flex-col gap-4'>
+            <CallChart
+              points={points}
+              targetUsd={targetNum}
+              startMs={nowMs}
+              startLabel='Today'
+              checkMs={dateOk ? dayStartMs(checkDate) : null}
+              todayMs={nowMs}
+              pick={{
+                step: !targetUsd ? 'level' : dateSet ? 'done' : 'date',
+                onLevel: (v) => setLevel(v.toFixed(4)),
+                onDate: (day) => {
+                  setCheckDate(day);
+                  setDateSet(true);
+                },
+              }}
+              action={
+                <Link href={replayHref} className={buttonClass('outline', 'sm')}>
+                  <Play />
+                  Replay
+                </Link>
+              }
             />
-          </label>
-          <label className='block space-y-1.5 text-sm'>
-            <span className='text-general-muted-foreground'>Why</span>
-            <textarea
-              value={body}
-              maxLength={4000}
-              rows={8}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder='Your reasoning. It is hashed into the signed message, so it cannot change later.'
-              className={`${inputClass} h-auto resize-y leading-6`}
-            />
-            <span className='block text-right text-general-muted-foreground text-xs tabular-nums'>
-              {body.length} / 4000
-            </span>
-          </label>
-        </Card>
-      </div>
+          </Card>
+        </div>
 
-      <div className='space-y-6'>
-        <Card className='space-y-3'>
-          <SectionHeading>Call</SectionHeading>
-          <div className='grid grid-cols-[auto_1fr] gap-2'>
-            <select
-              aria-label='Condition'
-              value={condition}
-              onChange={(e) => setCondition(e.target.value === 'at_or_below' ? 'at_or_below' : 'at_or_above')}
-              className={inputClass}
-            >
-              <option value='at_or_above'>at or above</option>
-              <option value='at_or_below'>at or below</option>
-            </select>
-            <input
-              aria-label='Target price in USD'
-              inputMode='decimal'
-              value={target}
-              onChange={(e) => setTarget(e.target.value.replace(/[$,\s]/g, ''))}
-              placeholder={priceUsd ? `$ e.g. ${Number((priceUsd * 1.2).toPrecision(3))}` : '$'}
-              className={inputClass}
-            />
-          </div>
-          <label className='block space-y-1.5 text-sm'>
-            <span className='text-general-muted-foreground'>Check date, scored at 00:00 UTC</span>
-            <input
-              type='date'
-              min={tomorrow}
-              value={checkDate}
-              onChange={(e) => setCheckDate(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-          <dl className='divide-y divide-general-border'>
-            <Row label='Price now'>{priceUsd ? usd(priceUsd) : '—'}</Row>
-            <Row label='Move needed'>{move === null ? '—' : pct(move, true)}</Row>
-            <Row label='Historical replay'>
-              {replay && replay.windows > 0
-                ? `${replay.hits} of ${replay.windows} (${share(replay.hits / replay.windows)})`
-                : '—'}
-            </Row>
-          </dl>
-          {replay && horizon !== null && move !== null && replay.windows > 0 && (
-            <p className='text-general-muted-foreground text-xs leading-normal'>
-              In {replay.hits} of {replay.windows} past {horizon}-day windows, {project.symbol} ended{' '}
-              {conditionText(condition)} {(1 + move).toFixed(3)}× its starting price, on 00:00 UTC prices.
-            </p>
-          )}
-        </Card>
-
-        <Card className='space-y-3'>
-          <SectionHeading>Your position</SectionHeading>
-          {!wallet ? (
-            <>
-              <p className='text-general-muted-foreground text-sm'>
-                Connect the wallet you trade with. Your holding is saved with the call when you publish.
-              </p>
-              <button type='button' className={`${buttonClass('outline')} w-full`} onClick={() => setPicking(true)}>
-                {connecting ? 'Connecting…' : 'Connect wallet'}
-              </button>
-            </>
-          ) : liveError ? (
-            <p className='text-[#FF6477] text-sm'>{liveError}</p>
-          ) : !live ? (
-            <p className='text-general-muted-foreground text-sm'>Loading {shortKey(wallet)}…</p>
-          ) : (
-            <dl className='divide-y divide-general-border'>
-              <Row label='Holding'>
-                {amount(live.position.holding)} {project.symbol}
-              </Row>
-              <Row label='Cost known'>{share(live.position.costKnown)}</Row>
-              <Row label='Unrealised PnL'>
-                <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
-              </Row>
-              <Row label='If the call hits'>
-                <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} costKnown={live.position.costKnown} />
-              </Row>
-            </dl>
-          )}
-        </Card>
-
-        <Card className='space-y-3'>
-          {wallet && live && (
-            <div className='flex flex-wrap items-center gap-2 text-sm'>
-              {live.handle ? (
-                <>
-                  <span className='text-general-muted-foreground'>Posting as</span>
-                  <span className='font-medium'>@{live.handle}</span>
-                </>
-              ) : (
-                <label className='flex w-full items-center gap-2'>
-                  <span className='shrink-0 text-general-muted-foreground'>Posting as @</span>
+        <Card className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
+          <AboutPicker project={project} proposals={proposals} value={proposalKey} onChange={setProposalKey} />
+          <div className='flex flex-col gap-4'>
+            <Field label='Price will be'>
+              <PillChoice
+                name='condition'
+                options={[
+                  { value: 'at_or_above', label: 'At or above' },
+                  { value: 'at_or_below', label: 'At or below' },
+                ]}
+                value={condition}
+                onChange={(v) => setCondition(v === 'at_or_below' ? 'at_or_below' : 'at_or_above')}
+              />
+            </Field>
+            <div className='grid grid-cols-2 gap-4'>
+              <Field label='Target price'>
+                <div className='relative'>
+                  <span className='-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-general-muted-foreground text-sm'>
+                    $
+                  </span>
                   <input
-                    value={handleInput}
-                    maxLength={20}
-                    onChange={(e) => setHandleInput(e.target.value.toLowerCase())}
-                    placeholder='handle'
-                    className={inputClass}
+                    aria-label='Target price in USD'
+                    inputMode='decimal'
+                    value={target}
+                    onChange={(e) => setLevel(e.target.value.replace(/[$,\s]/g, ''))}
+                    placeholder={priceUsd ? (priceUsd * 1.2).toFixed(4) : '0.0000'}
+                    className={cn(inputClass, 'pl-6')}
                   />
-                </label>
+                </div>
+              </Field>
+              <Field label='Target date'>
+                <input
+                  type='date'
+                  aria-label='Target date'
+                  min={tomorrow}
+                  max={latest}
+                  value={checkDate}
+                  onChange={(e) => {
+                    setCheckDate(e.target.value);
+                    setDateSet(true);
+                  }}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+            <div className='flex flex-col items-stretch justify-start gap-2'>
+              <StatRow label='Today'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
+              <StatRow label='Needs'>
+                {move !== null ? (
+                  <span
+                    className={cn(
+                      move > 0 && 'text-semantic-success-foreground',
+                      move < 0 && 'text-semantic-error-foreground'
+                    )}
+                  >
+                    {pct(move, true)}
+                  </span>
+                ) : (
+                  '—'
+                )}
+              </StatRow>
+              <StatRow label='Happened before'>
+                {replay && replay.windows > 0 ? `${share(replay.hits / replay.windows)} of the time` : '—'}
+              </StatRow>
+            </div>
+
+            <Rule />
+            <Field label='Title'>
+              <input
+                value={title}
+                maxLength={120}
+                onChange={(e) => setTitle(e.target.value.replace(/[\r\n]/g, ' '))}
+                placeholder={`Why ${project.symbol} gets there`}
+                className={inputClass}
+              />
+            </Field>
+            <Field label='Why'>
+              <textarea
+                value={body}
+                maxLength={4000}
+                rows={4}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder='Your reasoning'
+                className={cn(textareaClass, 'min-h-24 resize-y')}
+              />
+              <Muted className='text-right tabular-nums'>{body.length} / 4000</Muted>
+            </Field>
+          </div>
+
+          {wallet && (
+            <div className='flex flex-col gap-3'>
+              <CardLabel>Your position</CardLabel>
+              {liveError ? (
+                <p className='font-open-sauce-one text-data-red text-sm'>{liveError}</p>
+              ) : !live ? (
+                <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
+              ) : (
+                <div className='flex flex-col items-stretch justify-start gap-2'>
+                  <StatRow label='Holds'>
+                    {amount(live.position.holding)} {project.symbol}
+                  </StatRow>
+                  <StatRow label='Cost known for'>{share(live.position.costKnown)} of holding</StatRow>
+                  <StatRow label='Unrealised PnL'>
+                    <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
+                  </StatRow>
+                  <StatRow label='PnL if the call hits'>
+                    <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} costKnown={live.position.costKnown} />
+                  </StatRow>
+                </div>
               )}
-              <Badge tone={live.position.holding > 0 ? 'positive' : 'neutral'}>
-                {live.position.holding > 0 ? 'Holder, verified' : 'Not holding'}
-              </Badge>
             </div>
           )}
-          {problems.length > 0 && (
-            <ul className='list-disc space-y-0.5 pl-4 text-general-muted-foreground text-xs'>
+
+          {wallet && live && !live.handle && (
+            <Field label='Handle'>
+              <div className='relative'>
+                <span className='-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-general-muted-foreground text-sm'>
+                  @
+                </span>
+                <input
+                  value={handleInput}
+                  maxLength={20}
+                  onChange={(e) => setHandleInput(e.target.value.toLowerCase())}
+                  placeholder='handle'
+                  className={cn(inputClass, 'pl-7')}
+                />
+              </div>
+            </Field>
+          )}
+          {wallet && problems.length > 0 && (
+            <ul className='list-disc space-y-0.5 pl-4 font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -331,19 +364,18 @@ export function WriteThesis({
           <button
             type='button'
             disabled={!!wallet && (problems.length > 0 || !live)}
-            className={`${buttonClass()} w-full`}
+            className={buttonClass('default', 'default', 'w-full')}
             onClick={() => (wallet ? setConfirming(true) : setPicking(true))}
           >
-            {wallet ? 'Sign to publish' : 'Connect wallet to publish'}
+            {wallet ? 'Publish thesis' : connecting ? 'Connecting…' : 'Connect wallet to publish'}
           </button>
-          {wallet && (
-            <button
-              type='button'
-              className='w-full text-general-muted-foreground text-xs hover:underline'
-              onClick={() => disconnect()}
-            >
-              Disconnect {shortKey(wallet)}
-            </button>
+          {wallet && live && (
+            <p className='text-center font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
+              Posting as @{handle || '…'} ({live.position.holding > 0 ? 'Holder, verified' : 'not holding'}) ·{' '}
+              <button type='button' className='underline-offset-2 hover:underline' onClick={() => disconnect()}>
+                Disconnect
+              </button>
+            </p>
           )}
         </Card>
       </div>
@@ -351,22 +383,20 @@ export function WriteThesis({
       {picking && <WalletPicker onClose={() => setPicking(false)} />}
       {confirming && wallet && targetUsd && (
         <Modal title='Sign to publish' onClose={() => !busy && setConfirming(false)}>
-          <dl className='divide-y divide-general-border'>
-            <Row label='Token'>{project.symbol}</Row>
-            <Row label='Call'>
+          <div className='flex flex-col items-stretch justify-start gap-3'>
+            <StatRow label='Token'>{project.symbol}</StatRow>
+            <StatRow label='Call'>
               {conditionText(condition)} {targetText(targetUsd)}
-            </Row>
-            <Row label='Scored on'>{date(checkDate)}, 00:00 UTC</Row>
-            <Row label='Price now'>{priceUsd ? usd(priceUsd) : '—'}</Row>
-            <Row label='Posted'>Now, when you sign</Row>
-            <Row label='Wallet'>
-              <span className='font-mono text-xs'>{shortKey(wallet)}</span>
-            </Row>
-          </dl>
-          <p className='rounded-md bg-general-background-alt p-3 text-general-foreground text-sm'>
+            </StatRow>
+            <StatRow label='Scored on'>{date(checkDate)}, 00:00 UTC</StatRow>
+            <StatRow label='Price now'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
+            <StatRow label='Posted'>Now, when you sign</StatRow>
+            <StatRow label='Wallet'>{shortKey(wallet)}</StatRow>
+          </div>
+          <p className='rounded-md bg-general-background-alt p-3 font-open-sauce-one text-general-foreground text-sm'>
             A published call cannot be edited or deleted.
           </p>
-          {error && <p className='text-[#FF6477] text-sm'>{error}</p>}
+          {error && <p className='font-open-sauce-one text-data-red text-sm'>{error}</p>}
           <div className='flex justify-end gap-2'>
             <button
               type='button'
@@ -380,9 +410,22 @@ export function WriteThesis({
               {busy ? 'Waiting for wallet…' : 'Sign and publish'}
             </button>
           </div>
-          {!signMessage && <p className='text-[#FF6477] text-xs'>This wallet cannot sign messages.</p>}
+          {!signMessage && (
+            <p className='font-open-sauce-one text-data-red text-xs'>This wallet cannot sign messages.</p>
+          )}
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Label above a control, as the form fields on 01resolved.com. */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
+    <label className='flex flex-col gap-1.5'>
+      <span className={labelClass}>{label}</span>
+      {children}
+    </label>
   );
 }

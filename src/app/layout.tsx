@@ -9,9 +9,16 @@ export const metadata: Metadata = {
   description: 'Wallet-signed price calls on ownership coins, scored on the CoinGecko price at 00:00 UTC.',
 };
 
+// Applies the saved theme before first paint, as 01resolved.com does, so dark mode never flashes light.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('theme')==='dark'?'dark':'light',r=document.documentElement;r.classList.add(t);r.style.colorScheme=t}catch(e){}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang='en'>
+    <html lang='en' suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed inline script, no user input */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body
         className={`${fontOpenSauceOne.variable} flex min-h-screen flex-col bg-background font-open-sauce-one antialiased`}
       >

@@ -3,11 +3,12 @@ import { amount, conditionText, date, share, shortKey, signedUsd, target, usd } 
 import { scored } from '@/features/theses/load';
 import { Pnl, ResultBadge } from '@/features/theses/parts';
 import {
-  Badge,
+  BackLink,
   Card,
   MetricCard,
+  Muted,
   num,
-  SectionHeading,
+  SectionTitle,
   Table,
   Td,
   TextLink,
@@ -54,151 +55,134 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
   const loaded = positions.flatMap((p) => (p.live ? [p.live] : []));
   const priced = loaded.filter((l) => l.position.unrealisedUsd !== null);
   const unrealised = priced.reduce((sum, l) => sum + (l.position.unrealisedUsd ?? 0), 0);
-  const value = loaded.reduce((sum, l) => sum + l.position.valueUsd, 0);
-  const knownValue = loaded.reduce((sum, l) => sum + l.position.knownAmount * l.priceUsd, 0);
-  const coverage = value > 0 ? knownValue / value : 0;
   const isHolder = loaded.some((l) => l.position.holding > 0);
 
   return (
-    <div className='space-y-10 py-4 md:py-6'>
-      <div className='space-y-2'>
-        <TextLink href={`/${slug}/theses`} className='text-general-muted-foreground text-sm'>
-          ← All theses
-        </TextLink>
-        <div className='flex flex-wrap items-center gap-2'>
-          <h2 className='font-semibold text-2xl text-general-foreground'>@{handle}</h2>
-          <Badge tone={isHolder ? 'positive' : 'neutral'}>{isHolder ? 'Holder, verified' : 'Wallet verified'}</Badge>
-        </div>
-        <p className='text-general-muted-foreground text-sm'>
-          Wallet{' '}
-          <a
-            href={`https://solscan.io/account/${wallet}`}
-            className='font-mono text-general-foreground hover:underline'
-          >
+    <div className='space-y-6 py-4 md:py-6'>
+      <BackLink href={`/${slug}/theses`} />
+      <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
+        <SectionTitle>@{handle}</SectionTitle>
+        <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
+          {isHolder ? 'Holder, verified' : 'Wallet verified'} ·{' '}
+          <a href={`https://solscan.io/account/${wallet}`} className='hover:underline'>
             {shortKey(wallet)}
-          </a>{' '}
-          signed every call below.
+          </a>
         </p>
       </div>
 
-      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-        <MetricCard
-          label='Checked calls'
-          value={checked.length ? `${hits} of ${checked.length} hit` : '0'}
-          note={checked.length ? `${share(hits / checked.length)} hit rate` : 'None checked yet'}
-        />
-        <MetricCard label='Open calls' value={open} note='Waiting for their check date' />
-        <MetricCard
-          label='Posted while holding'
-          value={`${whileHolding} of ${theses.length}`}
-          note='Held the token when the call was signed'
-        />
+      <div className='grid grid-cols-2 gap-4 lg:grid-cols-4'>
+        <MetricCard label='Checked calls' value={checked.length ? `${hits} of ${checked.length} hit` : '0'} />
+        <MetricCard label='Open calls' value={open} />
+        <MetricCard label='Posted while holding' value={`${whileHolding} of ${theses.length} calls`} />
         <MetricCard
           label='Unrealised PnL on called tokens'
           value={priced.length ? <span className={toneText[toneOf(unrealised)]}>{signedUsd(unrealised)}</span> : '—'}
-          note={loaded.length ? `${share(coverage)} of holdings by value have a known cost` : 'Positions unavailable'}
         />
       </div>
 
-      <Card className='space-y-3'>
-        <SectionHeading>Calls</SectionHeading>
-        <Table>
-          <thead>
-            <tr>
-              <Th>Token</Th>
-              <Th>Call</Th>
-              <Th>Posted</Th>
-              <Th className='text-right'>Price at posting</Th>
-              <Th className='text-right'>Position at posting</Th>
-              <Th className='text-right'>Price at check</Th>
-              <Th>Result</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {theses.map((t) => (
-              <Tr key={t.id}>
-                <Td className='font-medium'>{t.symbol}</Td>
-                <Td>
-                  <TextLink href={`/${t.projectSlug}/theses/${t.id}`}>
-                    {conditionText(t.condition)} {target(t.targetUsd)}
-                  </TextLink>
-                </Td>
-                <Td>{date(t.postedAt)}</Td>
-                <Td className={num}>{usd(t.priceAtPost)}</Td>
-                <Td className={num}>
-                  {amount(t.holdingAtPost)} {t.symbol}
-                  <span className='block text-general-muted-foreground text-xs'>
-                    {share(t.costKnownAtPost)} cost known
-                  </span>
-                </Td>
-                <Td className={num}>
-                  {t.result ? (
-                    usd(t.result.priceAtCheck)
-                  ) : (
-                    <span className='text-general-muted-foreground'>Checks {date(t.checkDate)}</span>
-                  )}
-                </Td>
-                <Td>
-                  <ResultBadge thesis={t} />
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </Table>
-      </Card>
+      <section className='space-y-4'>
+        <SectionTitle>Calls</SectionTitle>
+        <Card>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Token</Th>
+                <Th>Call</Th>
+                <Th>Posted</Th>
+                <Th className='text-right'>At posting</Th>
+                <Th className='text-right'>Position at posting</Th>
+                <Th className='text-right'>At check</Th>
+                <Th>Result</Th>
+              </tr>
+            </thead>
+            <tbody className='[&_tr:last-child]:border-0'>
+              {theses.map((t) => (
+                <Tr key={t.id}>
+                  <Td className='font-medium'>{t.symbol}</Td>
+                  <Td>
+                    <TextLink href={`/${t.projectSlug}/theses/${t.id}`}>
+                      Price {conditionText(t.condition)} {target(t.targetUsd)} on {date(t.checkDate)}
+                    </TextLink>
+                  </Td>
+                  <Td>{date(t.postedAt)}</Td>
+                  <Td className={num}>{usd(t.priceAtPost)}</Td>
+                  <Td className={num}>
+                    {amount(t.holdingAtPost)} {t.symbol}
+                    <span className='block font-open-sauce-one text-general-muted-foreground text-xs'>
+                      {share(t.costKnownAtPost)} cost known
+                    </span>
+                  </Td>
+                  <Td className={num}>
+                    {t.result ? (
+                      usd(t.result.priceAtCheck)
+                    ) : (
+                      <span className='text-general-muted-foreground'>{date(t.checkDate)}</span>
+                    )}
+                  </Td>
+                  <Td>
+                    <ResultBadge thesis={t} />
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        </Card>
+      </section>
 
-      <Card className='space-y-3'>
-        <SectionHeading>Positions in called tokens</SectionHeading>
-        <p className='text-general-muted-foreground text-xs'>
-          Holdings from CoinGecko wallet balances. Average buy covers swaps and ICO allocations only; tokens that
-          arrived by transfer have no known cost, so PnL counts only the share shown in Cost known.
-        </p>
-        <Table>
-          <thead>
-            <tr>
-              <Th>Token</Th>
-              <Th className='text-right'>Holds</Th>
-              <Th className='text-right'>Value</Th>
-              <Th className='text-right'>Average buy</Th>
-              <Th className='text-right'>Cost known</Th>
-              <Th className='text-right'>Trades</Th>
-              <Th className='text-right'>Unrealised PnL</Th>
-              <Th className='text-right'>Realised PnL</Th>
-              <Th className='text-right'>Last trade</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {positions.map(({ slug: s, symbol, live, lastTrade, tradesLoaded }) =>
-              live ? (
-                <Tr key={s}>
-                  <Td className='font-medium'>{symbol}</Td>
-                  <Td className={num}>{amount(live.position.holding)}</Td>
-                  <Td className={num}>{usd(live.position.valueUsd)}</Td>
-                  <Td className={num}>{live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}</Td>
-                  <Td className={num}>{share(live.position.costKnown)}</Td>
-                  <Td className={num}>{live.position.trades}</Td>
-                  <Td className={num}>
-                    <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
-                  </Td>
-                  <Td className={`${num} ${toneText[toneOf(live.position.realisedUsd)]}`}>
-                    {live.position.realisedUsd === null ? '—' : signedUsd(live.position.realisedUsd)}
-                  </Td>
-                  <Td className={num}>
-                    {lastTrade ? date(lastTrade.at) : tradesLoaded ? `None in ${LAST_TRADE_DAYS}d` : '—'}
-                  </Td>
-                </Tr>
-              ) : (
-                <Tr key={s}>
-                  <Td className='font-medium'>{symbol}</Td>
-                  <Td colSpan={8} className='text-general-muted-foreground'>
-                    Position could not be loaded right now.
-                  </Td>
-                </Tr>
-              )
-            )}
-          </tbody>
-        </Table>
-      </Card>
+      <section className='space-y-4'>
+        <SectionTitle>Positions in called tokens</SectionTitle>
+        <Card className='space-y-4'>
+          <Table>
+            <thead>
+              <tr>
+                <Th>Token</Th>
+                <Th className='text-right'>Holds</Th>
+                <Th className='text-right'>Value</Th>
+                <Th className='text-right'>Average buy</Th>
+                <Th className='text-right'>Cost known</Th>
+                <Th className='text-right'>Trades</Th>
+                <Th className='text-right'>Unrealised PnL</Th>
+                <Th className='text-right'>Realised PnL</Th>
+                <Th className='text-right'>Last trade</Th>
+              </tr>
+            </thead>
+            <tbody className='[&_tr:last-child]:border-0'>
+              {positions.map(({ slug: s, symbol, live, lastTrade, tradesLoaded }) =>
+                live ? (
+                  <Tr key={s}>
+                    <Td className='font-medium'>{symbol}</Td>
+                    <Td className={num}>{amount(live.position.holding)}</Td>
+                    <Td className={num}>{usd(live.position.valueUsd)}</Td>
+                    <Td className={num}>{live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}</Td>
+                    <Td className={num}>{share(live.position.costKnown)}</Td>
+                    <Td className={num}>{live.position.trades}</Td>
+                    <Td className={num}>
+                      <Pnl usd={live.position.unrealisedUsd} costKnown={live.position.costKnown} />
+                    </Td>
+                    <Td className={`${num} ${toneText[toneOf(live.position.realisedUsd)]}`}>
+                      {live.position.realisedUsd === null ? '—' : signedUsd(live.position.realisedUsd)}
+                    </Td>
+                    <Td className={num}>
+                      {lastTrade ? date(lastTrade.at) : tradesLoaded ? `None in ${LAST_TRADE_DAYS}d` : '—'}
+                    </Td>
+                  </Tr>
+                ) : (
+                  <Tr key={s}>
+                    <Td className='font-medium'>{symbol}</Td>
+                    <Td colSpan={8} className='text-general-muted-foreground'>
+                      Position could not be loaded right now.
+                    </Td>
+                  </Tr>
+                )
+              )}
+            </tbody>
+          </Table>
+          <Muted>
+            Only tokens this author has called are shown. Balance from Solana, cost from CoinGecko trades signed by this
+            wallet. Tokens that arrived by transfer have no known cost and are left out of PnL.
+          </Muted>
+        </Card>
+      </section>
     </div>
   );
 }

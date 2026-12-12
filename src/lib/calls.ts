@@ -1,10 +1,16 @@
 // A call: price of a token will be at or above / at or below a USD level at
 // 00:00 UTC on a check date. Pure: message building and scoring only.
 
-import { dayStartMs } from '@/lib/days';
+import { addDays, dayStartMs } from '@/lib/days';
 
 export type Condition = 'at_or_above' | 'at_or_below';
 export type Result = 'hit' | 'missed';
+
+/** A call is checked at most this many days after the day it is posted. */
+export const MAX_HORIZON_DAYS = 365;
+
+/** The latest check date a call posted on `today` (YYYY-MM-DD, UTC) may use. */
+export const latestCheckDate = (today: string): string => addDays(today, MAX_HORIZON_DAYS);
 
 /** CoinGecko publishes a day's 00:00 UTC price about 35 minutes after midnight. */
 export const SCORE_DELAY_MS = 35 * 60_000;
