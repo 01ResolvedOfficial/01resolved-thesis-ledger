@@ -2,7 +2,7 @@
 
 import { useWallet } from '@solana/wallet-adapter-react';
 import bs58 from 'bs58';
-import { Play } from 'lucide-react';
+import { Play, Wallet as WalletIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -367,7 +367,8 @@ export function WriteThesis({
             className={buttonClass('default', 'default', 'w-full')}
             onClick={() => (wallet ? setConfirming(true) : setPicking(true))}
           >
-            {wallet ? 'Publish Thesis' : connecting ? 'Connecting…' : 'Connect to Publish'}
+            {!wallet && !connecting && <WalletIcon />}
+            {wallet ? 'Publish Thesis' : connecting ? 'Connecting…' : 'Connect Wallet'}
           </button>
           {wallet && live && (
             <p className='text-center font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
