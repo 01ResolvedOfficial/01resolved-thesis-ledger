@@ -34,5 +34,3 @@ Thumbs.db
 npm-debug.log*
 pnpm-debug.log*
 
-# Local editor and agent settings
-.claude/
