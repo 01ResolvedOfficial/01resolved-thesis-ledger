@@ -95,6 +95,8 @@ export function WriteThesis({
   const [handleInput, setHandleInput] = useState('');
   const [live, setLive] = useState<Live | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
+  // Bumped to fetch the position again after a failure.
+  const [attempt, setAttempt] = useState(0);
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,18 +107,25 @@ export function WriteThesis({
     setLiveError(null);
     if (!wallet) return;
     let stale = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     fetch(`/${project.slug}/theses/api/position?wallet=${wallet}`)
       .then(async (res) => {
-        const json = (await res.json()) as Live & { error?: string };
+        const json = (await res.json().catch(() => ({}))) as Partial<Live> & { error?: string };
         if (stale) return;
-        if (res.ok) setLive(json);
-        else setLiveError(json.error ?? 'Position could not be loaded');
+        if (res.ok && json.position) setLive(json as Live);
+        else setLiveError(json.error ? `Position could not be loaded: ${json.error}` : 'Position could not be loaded');
       })
-      .catch(() => !stale && setLiveError('Position could not be loaded'));
+      .catch(() => {
+        if (stale) return;
+        setLiveError('Could not reach the server');
+        // A dropped request is usually brief: try once more on our own.
+        if (attempt === 0) retry = setTimeout(() => setAttempt(1), 2000);
+      });
     return () => {
       stale = true;
+      clearTimeout(retry);
     };
-  }, [wallet, project.slug]);
+  }, [wallet, project.slug, attempt]);
 
   const targetUsd = canonicalTarget(target);
   const targetNum = targetUsd ? Number(targetUsd) : null;
@@ -318,7 +327,16 @@ export function WriteThesis({
             <div className='flex flex-col gap-3'>
               <CardLabel>Your position</CardLabel>
               {liveError ? (
-                <p className='font-open-sauce-one text-data-red text-sm'>{liveError}</p>
+                <div className='flex items-center justify-between gap-3'>
+                  <p className='font-open-sauce-one text-data-red text-sm leading-normal'>{liveError}</p>
+                  <button
+                    type='button'
+                    className={buttonClass('outline', 'sm')}
+                    onClick={() => setAttempt((a) => a + 1)}
+                  >
+                    Try again
+                  </button>
+                </div>
               ) : !live ? (
                 <Muted className='text-sm'>Loading {shortKey(wallet)}…</Muted>
               ) : (
