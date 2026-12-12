@@ -1,0 +1,45 @@
+// Project data boundary: ownership coin metadata, NAV/AS and treasury history,
+// proposals and ICO allocations. 01Resolved's public API implements it today;
+// after the merge it is a direct call into 01resolved-api.
+
+export interface ProjectSummary {
+  readonly slug: string;
+  readonly name: string;
+  readonly symbol: string;
+  readonly imageUrl: string | null;
+}
+
+export interface Project extends ProjectSummary {
+  readonly mint: string;
+  readonly fdvUsd: number | null;
+  readonly navAsUsd: number | null;
+  readonly premiumPct: number | null;
+}
+
+/** One NAV/AS snapshot. `at` is an ISO timestamp. */
+export interface ProjectHistoryPoint {
+  readonly at: string;
+  readonly navAsUsd: number;
+  readonly premiumPct: number;
+  readonly treasuryUsd: number;
+}
+
+export interface Proposal {
+  readonly publicKey: string;
+  readonly title: string;
+  readonly createdAt: string;
+}
+
+/** Tokens a wallet received from the project's ICO, and what it paid for them net of refunds. */
+export interface IcoAllocation {
+  readonly tokens: number;
+  readonly costUsd: number;
+}
+
+export interface ProjectDataAdapter {
+  projects(): Promise<readonly ProjectSummary[]>;
+  project(slug: string): Promise<Project | null>;
+  history(slug: string): Promise<readonly ProjectHistoryPoint[]>;
+  proposals(slug: string): Promise<readonly Proposal[]>;
+  icoAllocation(wallet: string, slug: string): Promise<IcoAllocation | null>;
+}

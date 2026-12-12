@@ -1,15 +1,11 @@
-import { defineConfig } from "vitest/config";
-import { fileURLToPath } from "url";
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
 
-const config = defineConfig({
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
-  },
-  test: {
-    include: ["tests/**/*.test.ts"],
-  },
+// Local runs read TEST_DATABASE_URL from .env.local; CI sets it directly.
+if (existsSync('.env.local')) process.loadEnvFile('.env.local');
+
+export default defineConfig({
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  test: { include: ['tests/**/*.test.ts'], fileParallelism: false },
 });
-
-export default config;

@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { canonicalMessage, isDue, normalizeUsd, requiredMove, score } from '@/lib/calls';
+import { addDays, dayStartMs, daysBetween } from '@/lib/days';
+import { call } from './fixtures';
+
+describe('normalizeUsd', () => {
+  it('produces one canonical spelling per value', () => {
+    expect(normalizeUsd('0.30')).toBe('0.3');
+    expect(normalizeUsd('000.300')).toBe('0.3');
+    expect(normalizeUsd('12')).toBe('12');
+    expect(normalizeUsd('12.000')).toBe('12');
+    expect(normalizeUsd(' 0.000123 ')).toBe('0.000123');
+  });
+
+  it('rejects zero, negatives, exponents and junk', () => {
+    for (const bad of ['0', '0.000', '-1', '1e3', '$0.3', '0.1.2', '', '0.1234567890123']) {
+      expect(() => normalizeUsd(bad), bad).toThrow();
+    }
+  });
+});
+
+describe('canonicalMessage', () => {
+  it('names token, condition, target, check date, wallet and timestamp', async () => {
+    const msg = await canonicalMessage(call);
+    expect(msg).toContain('Token: UMBRA (PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta)');
+    expect(msg).toContain('Call: price at or above $0.3 on 2027-02-28');
+    expect(msg).toContain('Scored on: CoinGecko price at 00:00 UTC');
+    expect(msg).toContain(`Wallet: ${call.wallet}`);
+    expect(msg).toContain('Posted: 2026-12-09T14:32:00.000Z');
+  });
+
+  it('is deterministic and changes with any signed field, including the body', async () => {
+    const base = await canonicalMessage(call);
+    expect(await canonicalMessage({ ...call })).toBe(base);
+    expect(await canonicalMessage({ ...call, body: `${call.body}!` })).not.toBe(base);
+    expect(await canonicalMessage({ ...call, targetUsd: '0.31' })).not.toBe(base);
+    expect(await canonicalMessage({ ...call, condition: 'at_or_below' })).not.toBe(base);
+    expect(
+      await canonicalMessage({
+        ...call,
+        proposal: { publicKey: '13baNpxYCRjSdrVSBpQuzqqtoDtW1hAXm9kRszZK2dY2', title: 'x' },
+      })
+    ).toContain('About: proposal 13baNpxYCRjSdrVSBpQuzqqtoDtW1hAXm9kRszZK2dY2');
+  });
+});
+
+describe('00:00 UTC scoring', () => {
+  it('hits at or above when the price equals or beats the target', () => {
+    expect(score('at_or_above', 0.3, 0.3)).toBe('hit');
+    expect(score('at_or_above', 0.3, 0.31)).toBe('hit');
+    expect(score('at_or_above', 0.3, 0.2999)).toBe('missed');
+  });
+
+  it('hits at or below when the price equals or is under the target', () => {
+    expect(score('at_or_below', 0.2, 0.2)).toBe('hit');
+    expect(score('at_or_below', 0.2, 0.19)).toBe('hit');
+    expect(score('at_or_below', 0.2, 0.2001)).toBe('missed');
+  });
+
+  it('becomes due 35 minutes after 00:00 UTC on the check date, when CoinGecko publishes the price', () => {
+    const midnight = Date.UTC(2027, 1, 28);
+    expect(isDue('2027-02-28', midnight)).toBe(false);
+    expect(isDue('2027-02-28', midnight + 35 * 60_000 - 1)).toBe(false);
+    expect(isDue('2027-02-28', midnight + 35 * 60_000)).toBe(true);
+  });
+
+  it('computes the required move', () => {
+    expect(requiredMove(0.233, 0.3)).toBeCloseTo(0.2876, 4);
+    expect(requiredMove(0.233, 0.2)).toBeCloseTo(-0.1416, 4);
+  });
+});
+
+describe('UTC days', () => {
+  it('rejects impossible dates and does calendar math in UTC', () => {
+    expect(() => dayStartMs('2027-02-30')).toThrow();
+    expect(() => dayStartMs('2027-2-1')).toThrow();
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(daysBetween('2026-12-09', '2027-02-28')).toBe(81);
+  });
+});

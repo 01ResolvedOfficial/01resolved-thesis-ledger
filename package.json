@@ -2,36 +2,47 @@
   "name": "01resolved-thesis-ledger",
   "version": "0.1.0",
   "private": true,
-  "description": "01Resolved Thesis Ledger — immutable wallet-signed price calls, scored at 00:00 UTC",
+  "type": "module",
+  "description": "Wallet-signed price calls on Solana ownership coins, scored on the CoinGecko price at 00:00 UTC",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "test": "vitest run"
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.ts"
   },
   "dependencies": {
-    "@noble/ed25519": "^2.2.3",
+    "@noble/ed25519": "^2.3.0",
+    "@solana/wallet-adapter-base": "^0.9.27",
+    "@solana/wallet-adapter-react": "^0.15.39",
+    "@solana/wallet-adapter-react-ui": "^0.9.39",
+    "@solana/web3.js": "^1.98.4",
     "bs58": "^6.0.0",
+    "lucide-react": "^0.546.0",
     "next": "^15.5.7",
-    "react": "^19.1.2",
-    "react-dom": "^19.1.2"
+    "pg": "^8.16.3",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "recharts": "^3.3.0",
+    "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.13",
+    "@biomejs/biome": "^2.6.10",
+    "@tailwindcss/postcss": "^4.1.15",
     "@types/node": "^24.5.2",
+    "@types/pg": "^8.15.5",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
-    "eslint": "^9.36.0",
-    "eslint-config-next": "^15.5.7",
-    "@eslint/eslintrc": "^3.3.1",
-    "tailwindcss": "^4.1.13",
-    "typescript": "^5.9.2",
+    "tailwindcss": "^4.1.15",
+    "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   },
   "packageManager": "pnpm@10.17.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   }
 }

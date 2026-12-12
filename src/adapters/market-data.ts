@@ -1,35 +1,47 @@
-import type { PositionSnapshot, PricePoint, WalletAddress } from "@/types/thesis";
+// Market data boundary. CoinGecko implements it today; 01Resolved's internal
+// data layer replaces it after the merge. Tokens are Solana mints, days are
+// UTC dates (YYYY-MM-DD), amounts are whole tokens, money is USD.
 
-/**
- * Boundary every market-data source must satisfy. CoinGecko implements this
- * for the competition submission; 01Resolved's internal API implements it
- * post-submission — nothing outside `src/adapters/` may depend on the
- * provider behind it.
- *
- * All prices are USD. All times are unix ms UTC.
- */
+/** Price at exactly 00:00 UTC on `day`. */
+export interface DailyPrice {
+  readonly day: string;
+  readonly usd: number;
+}
+
+export interface SpotPrice {
+  readonly usd: number;
+  readonly change24hPct: number | null;
+}
+
+/** Lifetime swap totals of one wallet in one token. */
+export interface SwapTotals {
+  readonly boughtAmount: number;
+  readonly boughtUsd: number;
+  readonly soldAmount: number;
+  readonly soldUsd: number;
+  readonly buyCount: number;
+  readonly sellCount: number;
+}
+
+export interface Trade {
+  readonly at: string;
+  readonly side: 'buy' | 'sell';
+  readonly amount: number;
+  readonly priceUsd: number;
+  readonly valueUsd: number;
+  readonly venue: string;
+  readonly txHash: string;
+}
+
 export interface MarketDataAdapter {
-  /** Latest spot price for an asset, or null when unknown. */
-  currentPrice(assetId: string): Promise<number | null>;
-
-  /**
-   * Daily price series over [fromUtc, toUtc], ascending by time.
-   * Used for charts and rolling-window replay.
-   */
-  priceSeries(assetId: string, fromUtc: number, toUtc: number): Promise<readonly PricePoint[]>;
-
-  /**
-   * The price at exactly 00:00 UTC of the given day — the scoring price.
-   * Returns null when the source has no candle for that day. Implementations
-   * must not interpolate: scoring depends on this value being the real one.
-   */
-  scoringPriceUtc(assetId: string, dayUtc: number): Promise<number | null>;
-
-  /**
-   * Token positions of a wallet for cost-basis context, or null when the
-   * wallet's trades are not visible to this source. Positions with unknown
-   * cost basis report `costBasisUsd: null` and contribute 0 to
-   * `costKnownPct` coverage.
-   */
-  walletPositions(wallet: WalletAddress): Promise<readonly PositionSnapshot[] | null>;
+  spotPrice(mint: string): Promise<SpotPrice>;
+  /** Every completed 00:00 UTC price, oldest first. */
+  dailyPrices(mint: string): Promise<readonly DailyPrice[]>;
+  /** The scoring price: the 00:00 UTC price on `day`, or null while it is not published yet. */
+  priceAtUtcMidnight(mint: string, day: string): Promise<number | null>;
+  walletBalance(wallet: string, mint: string): Promise<number>;
+  /** Null when the wallet never swapped the token. */
+  walletSwapTotals(wallet: string, mint: string): Promise<SwapTotals | null>;
+  /** Swaps since `sinceDay`, newest first. */
+  walletTrades(wallet: string, mint: string, sinceDay: string): Promise<readonly Trade[]>;
 }
