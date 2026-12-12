@@ -23,7 +23,8 @@ import { type Position, pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartPoint } from './CallChart';
-import { amount, conditionText, date, pct, share, shortKey, target as targetText, usd } from './format';
+import { DatePicker } from './DatePicker';
+import { amount, date, pct, share, shortKey, target as targetText, usd } from './format';
 import { Pnl } from './parts';
 import {
   buttonClass,
@@ -288,8 +289,8 @@ export function WriteThesis({
               <PillChoice
                 name='condition'
                 options={[
-                  { value: 'at_or_above', label: 'At or above' },
-                  { value: 'at_or_below', label: 'At or below' },
+                  { value: 'at_or_above', label: 'At or Above' },
+                  { value: 'at_or_below', label: 'At or Below' },
                 ]}
                 value={condition}
                 onChange={(v) => setCondition(v === 'at_or_below' ? 'at_or_below' : 'at_or_above')}
@@ -312,17 +313,15 @@ export function WriteThesis({
                 </div>
               </Field>
               <Field label='Target date'>
-                <input
-                  type='date'
-                  aria-label='Target date'
+                <DatePicker
+                  label='Target date'
                   min={tomorrow}
                   max={latest}
                   value={checkDate}
-                  onChange={(e) => {
-                    setCheckDate(e.target.value);
+                  onChange={(day) => {
+                    setCheckDate(day);
                     setDateSet(true);
                   }}
-                  className={inputClass}
                 />
               </Field>
             </div>
@@ -413,18 +412,18 @@ export function WriteThesis({
 
       {picking && <WalletPicker onClose={() => setPicking(false)} />}
       {confirming && wallet && targetUsd && (
-        <Modal title='Sign to publish' onClose={() => !busy && setConfirming(false)}>
+        <Modal title='Sign to Publish' onClose={() => !busy && setConfirming(false)}>
           <div className='flex flex-col items-stretch justify-start gap-3'>
             <StatRow label='Token'>{project.symbol}</StatRow>
             <StatRow label='Call'>
-              {conditionText(condition)} {targetText(targetUsd)}
+              {condition === 'at_or_above' ? 'At or Above' : 'At or Below'} {targetText(targetUsd)}
             </StatRow>
             <StatRow label='Scored on'>{date(checkDate)}, 00:00 UTC</StatRow>
             <StatRow label='Price now'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
             <StatRow label='Posted'>Now, when you sign</StatRow>
             <StatRow label='Wallet'>{shortKey(wallet)}</StatRow>
           </div>
-          <p className='rounded-md bg-general-background-alt p-3 font-open-sauce-one text-general-foreground text-sm'>
+          <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
             A published call cannot be edited or deleted.
           </p>
           {error && <p className='font-open-sauce-one text-data-red text-sm'>{error}</p>}
@@ -438,7 +437,7 @@ export function WriteThesis({
               Cancel
             </button>
             <button type='button' disabled={busy || !signMessage} className={buttonClass()} onClick={signAndPublish}>
-              {busy ? 'Waiting for wallet…' : 'Sign and publish'}
+              {busy ? 'Waiting for wallet…' : 'Sign and Publish'}
             </button>
           </div>
           {!signMessage && (

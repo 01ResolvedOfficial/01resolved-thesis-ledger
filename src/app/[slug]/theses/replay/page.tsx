@@ -89,8 +89,8 @@ export default async function ReplayPage({
                   name='condition'
                   defaultValue={condition}
                   options={[
-                    { value: 'at_or_above', label: 'At or above' },
-                    { value: 'at_or_below', label: 'At or below' },
+                    { value: 'at_or_above', label: 'At or Above' },
+                    { value: 'at_or_below', label: 'At or Below' },
                   ]}
                 />
               </Field>
