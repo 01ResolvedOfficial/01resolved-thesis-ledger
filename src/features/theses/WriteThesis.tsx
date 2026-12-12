@@ -367,7 +367,7 @@ export function WriteThesis({
             className={buttonClass('default', 'default', 'w-full')}
             onClick={() => (wallet ? setConfirming(true) : setPicking(true))}
           >
-            {wallet ? 'Publish thesis' : connecting ? 'Connecting…' : 'Connect wallet to publish'}
+            {wallet ? 'Publish Thesis' : connecting ? 'Connecting…' : 'Connect to Publish'}
           </button>
           {wallet && live && (
             <p className='text-center font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
