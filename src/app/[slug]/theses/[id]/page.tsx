@@ -12,7 +12,7 @@ import {
   usdCompact,
 } from '@/features/theses/format';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
-import { Pnl, ResultBadge, StanceTag } from '@/features/theses/parts';
+import { HitRate, Pnl, ResultBadge, StanceTag } from '@/features/theses/parts';
 import {
   BackLink,
   Card,
@@ -210,7 +210,17 @@ export default async function ThesisPage({
                 </>
               )}
               <StatRow label='Scored on'>{date(t.checkDate)}, 00:00 UTC</StatRow>
-              <StatRow label='Hit rate'>{replay.windows > 0 ? `${share(replay.hits / replay.windows)}` : '—'}</StatRow>
+              <StatRow label='Hit rate'>
+                <HitRate
+                  slug={slug}
+                  condition={t.condition}
+                  targetUsd={t.targetUsd}
+                  horizon={horizon}
+                  today={dayOf(Date.now())}
+                  hits={replay.hits}
+                  windows={replay.windows}
+                />
+              </StatRow>
             </div>
           </Card>
 

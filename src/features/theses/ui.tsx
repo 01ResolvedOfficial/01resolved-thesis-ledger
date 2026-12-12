@@ -350,3 +350,14 @@ export function PillChoice({
     </div>
   );
 }
+
+/** Label above a control, as the form fields on 01resolved.com. */
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
+    <label className='flex flex-col gap-1.5'>
+      <span className={labelClass}>{label}</span>
+      {children}
+    </label>
+  );
+}

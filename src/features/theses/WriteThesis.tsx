@@ -5,7 +5,7 @@ import bs58 from 'bs58';
 import { Play, Wallet as WalletIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 // Write, preview and sign a thesis. The page sends what the wallet signed; the
 // server rebuilds the same message, verifies it and takes its own position snapshot.
 import type { DailyPrice } from '@/adapters/market-data';
@@ -25,13 +25,13 @@ import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartPoint } from './CallChart';
 import { DatePicker } from './DatePicker';
 import { amount, date, pct, share, shortKey, target as targetText, usd } from './format';
-import { Pnl } from './parts';
+import { HitRate, Pnl, replayHref } from './parts';
 import {
   buttonClass,
   Card,
   cn,
+  Field,
   inputClass,
-  labelClass,
   Muted,
   num,
   PillChoice,
@@ -150,11 +150,6 @@ export function WriteThesis({
   const ifHit = live && targetNum !== null ? pnlAt(live.position, targetNum) : null;
   const handle = live?.handle ?? handleInput.trim().toLowerCase();
   const proposal = proposals.find((p) => p.publicKey === proposalKey) ?? null;
-  const replayHref = `/${project.slug}/theses/replay${
-    targetUsd && dateOk
-      ? `?condition=${condition}&target=${targetUsd}&to=${today}&from=${addDays(today, -(horizon ?? 30))}`
-      : ''
-  }`;
 
   const ready = !!targetUsd && dateOk && !!title.trim() && !!body.trim() && !!live && HANDLE.test(handle);
 
@@ -225,7 +220,17 @@ export function WriteThesis({
                 },
               }}
               action={
-                <Link href={replayHref} className={buttonClass('outline', 'sm')}>
+                <Link
+                  href={
+                    targetUsd && horizon !== null
+                      ? replayHref(project.slug, condition, targetUsd, horizon, today)
+                      : `/${project.slug}/theses/replay`
+                  }
+                  target='_blank'
+                  rel='noopener'
+                  title='See how this call would have done if it had been posted earlier'
+                  className={buttonClass('outline', 'sm')}
+                >
                   <Play />
                   Replay
                 </Link>
@@ -342,7 +347,19 @@ export function WriteThesis({
                 )}
               </StatRow>
               <StatRow label='Hit rate'>
-                {replay && replay.windows > 0 ? `${share(replay.hits / replay.windows)}` : '—'}
+                {replay && targetUsd && horizon !== null ? (
+                  <HitRate
+                    slug={project.slug}
+                    condition={condition}
+                    targetUsd={targetUsd}
+                    horizon={horizon}
+                    today={today}
+                    hits={replay.hits}
+                    windows={replay.windows}
+                  />
+                ) : (
+                  '—'
+                )}
               </StatRow>
             </div>
 
@@ -446,16 +463,5 @@ export function WriteThesis({
         </Modal>
       )}
     </div>
-  );
-}
-
-/** Label above a control, as the form fields on 01resolved.com. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children
-    <label className='flex flex-col gap-1.5'>
-      <span className={labelClass}>{label}</span>
-      {children}
-    </label>
   );
 }

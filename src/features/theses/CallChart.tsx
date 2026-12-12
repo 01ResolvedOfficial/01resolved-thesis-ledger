@@ -369,7 +369,8 @@ export function CallChart({
                 />
                 {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.call} fillOpacity={0.08} />}
                 <ReferenceLine x={startMs} stroke={C.call} label={marker(startLabel, 'insideTopLeft')} />
-                {Math.abs(todayMs - startMs) > DAY_MS && (
+                {/* Only inside the call window: at its edge the label clips and adds nothing. */}
+                {todayMs > startMs + DAY_MS && (checkMs === null || todayMs < checkMs - DAY_MS) && (
                   <ReferenceLine
                     x={todayMs}
                     stroke={C.guide}

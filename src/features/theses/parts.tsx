@@ -1,7 +1,10 @@
 // Thesis-specific pieces shared by the list, thesis and author pages.
 import { Check, Clock, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import Link from 'next/link';
+import type { Condition } from '@/lib/calls';
+import { addDays } from '@/lib/days';
 import type { Thesis } from '@/lib/theses';
-import { pct, signedUsd } from './format';
+import { pct, share, signedUsd } from './format';
 import { Badge, cn, toneOf, toneText } from './ui';
 
 /** Open calls read as Initiated proposals do; checked ones as Approved or Rejected. */
@@ -52,5 +55,49 @@ export function Pnl({ usd, ofCost, className }: { usd: number | null; ofCost?: n
       {signedUsd(usd)}
       {ofCost != null && <span className='ml-1 text-xs'>{pct(ofCost, true)}</span>}
     </span>
+  );
+}
+
+/** Replay of a call over the same horizon, ending on the last day whose 00:00 UTC price is settled. */
+export function replayHref(
+  slug: string,
+  condition: Condition,
+  targetUsd: string,
+  horizon: number,
+  today: string
+): string {
+  const to = addDays(today, -1);
+  const q = new URLSearchParams({ condition, target: targetUsd, from: addDays(to, -horizon), to });
+  return `/${slug}/theses/replay?${q}`;
+}
+
+/** The hit rate, linking to a Replay of the same call ending on the last settled day. Opens in a new tab so a draft is kept. */
+export function HitRate({
+  slug,
+  condition,
+  targetUsd,
+  horizon,
+  today,
+  hits,
+  windows,
+}: {
+  slug: string;
+  condition: Condition;
+  targetUsd: string;
+  horizon: number;
+  today: string;
+  hits: number;
+  windows: number;
+}) {
+  if (windows === 0) return <>—</>;
+  return (
+    <Link
+      href={replayHref(slug, condition, targetUsd, horizon, today)}
+      target='_blank'
+      rel='noopener'
+      className='underline decoration-general-muted-foreground decoration-dotted underline-offset-4 hover:decoration-general-foreground'
+    >
+      {share(hits / windows)}
+    </Link>
   );
 }
