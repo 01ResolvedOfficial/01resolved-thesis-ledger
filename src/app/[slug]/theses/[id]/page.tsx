@@ -220,7 +220,7 @@ export default async function ThesisPage({
             <CardLabel>Author&apos;s position</CardLabel>
             {live ? (
               <div className='flex flex-col items-stretch justify-start gap-2'>
-                <StatRow label='Holds'>
+                <StatRow label='Amount'>
                   {amount(live.position.holding)} {t.symbol}
                 </StatRow>
                 <StatRow label='Value'>{usd(live.position.valueUsd)}</StatRow>

@@ -217,7 +217,9 @@ export function Table({ children }: { children: ReactNode }) {
   return (
     <div className='rounded-md border border-general-border'>
       <div className='relative max-h-120 w-full overflow-auto rounded-md'>
-        <table className='relative w-full caption-bottom text-sm'>{children}</table>
+        <table className='relative w-full caption-bottom text-sm [&_thead_tr]:border-b [&_thead_tr]:border-b-general-border'>
+          {children}
+        </table>
       </div>
     </div>
   );

@@ -28,7 +28,6 @@ import { Pnl } from './parts';
 import {
   buttonClass,
   Card,
-  CardLabel,
   cn,
   inputClass,
   labelClass,
@@ -36,6 +35,7 @@ import {
   num,
   PillChoice,
   Rule,
+  SectionTitle,
   StatRow,
   Table,
   Td,
@@ -232,8 +232,8 @@ export function WriteThesis({
             />
           </Card>
           {wallet && (
-            <Card className='flex flex-col gap-4'>
-              <CardLabel>Your position</CardLabel>
+            <section className='flex flex-col gap-4'>
+              <SectionTitle>Your position</SectionTitle>
               {liveError ? (
                 <div className='flex items-center justify-between gap-3'>
                   <p className='font-open-sauce-one text-data-red text-sm leading-normal'>{liveError}</p>
@@ -252,7 +252,7 @@ export function WriteThesis({
                   <thead>
                     <tr>
                       <Th>Token</Th>
-                      <Th className='text-right'>Holds</Th>
+                      <Th className='text-right'>Amount</Th>
                       <Th className='text-right'>Value</Th>
                       <Th className='text-right'>Average buy</Th>
                       <Th className='text-right'>Cost known</Th>
@@ -271,13 +271,13 @@ export function WriteThesis({
                         <Pnl usd={live.position.unrealisedUsd} />
                       </Td>
                       <Td className={num}>
-                        <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
+                        {targetNum === null ? '—' : <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />}
                       </Td>
                     </Tr>
                   </tbody>
                 </Table>
               )}
-            </Card>
+            </section>
           )}
         </div>
 
