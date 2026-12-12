@@ -1,36 +1,86 @@
 @import "tailwindcss";
 
+/* Light tokens and utilities copied from 01resolved-web (src/styles/globals.css)
+   under the same names, so components move into that repo without a diff. */
+
 :root {
-  /* Minimal visual tokens mirroring 01Resolved's clean light design.
-     Palette values are the standard Tailwind neutrals plus green/red PnL. */
-  --background: #ffffff;
-  --foreground: #171717;
-  --muted: #f5f5f5;
-  --muted-foreground: #737373;
-  --border: #e5e5e5;
-  --pnl-positive: #22c55e;
-  --pnl-negative: #ef4444;
   --radius: 0.625rem;
+  --general-background: #ffffff;
+  --general-foreground: #0a0a0a;
+  --general-primary: #171717;
+  --general-primary-foreground: #fafafa;
+  --general-secondary: #f5f5f5;
+  --general-muted-foreground: #737373;
+  --general-border: #f5f5f5;
+  --general-background-alt: #fafafa;
+  --general-unofficial-border-2: #e5e5e5;
+  --general-unofficial-border-3: #d4d4d4;
+  --general-unofficial-border-4: #a3a3a3;
+  --general-unofficial-primary-hover: #404040;
+  --general-unofficial-outline-hover: #00000008;
+  --general-unofficial-accent-2: #e5e5e5;
+  --general-unofficial-backdrop: #00000099;
+  --semantic-success-foreground: #06c384;
+  --semantic-error-foreground: #e87070;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --muted: oklch(0.97 0 0);
+  --border: oklch(0.922 0 0);
 }
 
-@theme inline {
+@theme {
+  --radius-xs: calc(var(--radius) - 6px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-open-sauce-one: var(--font-open-sauce-one);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
-  --color-pnl-positive: var(--pnl-positive);
-  --color-pnl-negative: var(--pnl-negative);
+  --color-general-background: var(--general-background);
+  --color-general-foreground: var(--general-foreground);
+  --color-general-primary: var(--general-primary);
+  --color-general-primary-foreground: var(--general-primary-foreground);
+  --color-general-secondary: var(--general-secondary);
+  --color-general-muted-foreground: var(--general-muted-foreground);
+  --color-general-border: var(--general-border);
+  --color-general-background-alt: var(--general-background-alt);
+  --color-general-unofficial-border-2: var(--general-unofficial-border-2);
+  --color-general-unofficial-border-3: var(--general-unofficial-border-3);
+  --color-general-unofficial-border-4: var(--general-unofficial-border-4);
+  --color-general-unofficial-primary-hover: var(--general-unofficial-primary-hover);
+  --color-general-unofficial-outline-hover: var(--general-unofficial-outline-hover);
+  --color-general-unofficial-accent-2: var(--general-unofficial-accent-2);
+  --color-general-unofficial-backdrop: var(--general-unofficial-backdrop);
+  --color-semantic-success-foreground: var(--semantic-success-foreground);
+  --color-semantic-error-foreground: var(--semantic-error-foreground);
+  --color-data-blue: #546bf5;
+  --color-data-green: #31ba7c;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button {
+    cursor: pointer;
+  }
 }
 
-/* All numeric figures align in columns, as on 01Resolved. */
-.tabular,
-table {
-  font-variant-numeric: tabular-nums;
+@utility container {
+  padding-inline: 16px;
+  margin-inline: auto;
+
+  @variant lg {
+    padding-inline: 40px;
+  }
+
+  @variant xl {
+    padding-inline: 80px;
+  }
 }
