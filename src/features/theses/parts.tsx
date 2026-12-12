@@ -53,11 +53,14 @@ export function Pnl({
   costKnown: number;
   className?: string;
 }) {
+  // No cost known: say so plainly, as exchanges do, rather than a dash and 0% coverage.
+  if (usd === null)
+    return <span className={cn('font-medium text-semantic-error-foreground', className)}>Not available</span>;
   return (
     <span className={cn('inline-flex flex-col items-end tabular-nums', className)}>
       <span className={cn('font-medium', toneText[toneOf(usd)])}>
-        {usd === null ? '—' : signedUsd(usd)}
-        {usd !== null && ofCost != null && <span className='ml-1 text-xs'>{pct(ofCost, true)}</span>}
+        {signedUsd(usd)}
+        {ofCost != null && <span className='ml-1 text-xs'>{pct(ofCost, true)}</span>}
       </span>
       <span className='font-normal text-general-muted-foreground text-xs'>{share(costKnown)} cost known</span>
     </span>
