@@ -18,8 +18,8 @@ export interface SnapshotData {
   readonly title: string;
   readonly status: SnapshotStatus;
   readonly handle: string;
-  /** "60%" and "3 of 5", or null before any call is checked. */
-  readonly hitRate: { readonly share: string; readonly detail: string } | null;
+  /** "60%" and its colour, or null before any call is checked. */
+  readonly accuracy: { readonly share: string; readonly tone: 'positive' | 'negative' | 'neutral' } | null;
   /** "UMBRA at or above". */
   readonly call: string;
   readonly target: string;
@@ -37,6 +37,9 @@ export interface SnapshotData {
   /** When the image was made: "Dec 13, 2026, 03:03 UTC". */
   readonly madeAt: string;
 }
+
+// The page's data-green and data-red.
+const TONE = { positive: '#31ba7c', negative: '#ff6477' } as const;
 
 // 01resolved.com's snapshot palette.
 const THEMES = {
@@ -180,13 +183,41 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
               {stat('Past odds', data.pastOdds)}
               {stat(
                 'Author accuracy',
-                data.hitRate ? (
-                  <div style={{ ...row, alignItems: 'baseline', gap: 8 }}>
-                    <span>{data.hitRate.share}</span>
-                    <span style={{ fontSize: 15, fontWeight: 400, color: c.subtle }}>{data.hitRate.detail}</span>
-                  </div>
+                data.accuracy ? (
+                  <span style={{ color: data.accuracy.tone === 'neutral' ? c.strong : TONE[data.accuracy.tone] }}>
+                    {data.accuracy.share}
+                  </span>
                 ) : (
-                  'Unknown'
+                  // The page's New caller badge.
+                  <div
+                    style={{
+                      ...row,
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '2px 10px',
+                      borderRadius: 6,
+                      border: `1px solid ${c.border}`,
+                      fontSize: 17,
+                      color: TONE.positive,
+                    }}
+                  >
+                    {/* biome-ignore lint/a11y/noSvgWithoutTitle: decorative, next to its label */}
+                    <svg
+                      width={18}
+                      height={18}
+                      viewBox='0 0 24 24'
+                      fill='none'
+                      stroke={TONE.positive}
+                      strokeWidth={2}
+                      strokeLinecap='round'
+                      strokeLinejoin='round'
+                    >
+                      <path d='M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3' />
+                      <path d='M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4' />
+                      <path d='M5 21h14' />
+                    </svg>
+                    New caller
+                  </div>
                 )
               )}
             </div>
@@ -225,13 +256,23 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
           </div>
           <div style={{ ...col, gap: 10, padding: '18px 28px 24px', borderTop: `1px solid ${c.border}` }}>
             <span style={{ fontSize: 15, fontWeight: 500 }}>Progress to target</span>
-            <div style={{ display: 'flex', height: 8, borderRadius: 8, backgroundColor: c.track }}>
+            {/* The page's bar, after 01resolved.com's proposal bar: a tinted fill with a solid edge. */}
+            <div
+              style={{
+                display: 'flex',
+                height: 12,
+                borderRadius: 12,
+                border: `1px solid ${c.border}`,
+                backgroundColor: c.track,
+                overflow: 'hidden',
+              }}
+            >
               <div
                 style={{
                   width: `${Math.round(data.progress * 100)}%`,
-                  height: 8,
-                  borderRadius: 8,
-                  backgroundColor: s.color,
+                  height: '100%',
+                  backgroundColor: data.status === 'missed' ? 'rgba(255,100,119,0.25)' : 'rgba(49,186,124,0.25)',
+                  borderRight: `2px solid ${data.status === 'missed' ? TONE.negative : TONE.positive}`,
                 }}
               />
             </div>

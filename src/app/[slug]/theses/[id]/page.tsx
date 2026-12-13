@@ -34,6 +34,7 @@ import { SignedMessage } from '@/features/theses/SignedMessage';
 import { Snapshot } from '@/features/theses/Snapshot';
 import { ThesisText } from '@/features/theses/ThesisText';
 import {
+  accuracyTone,
   BackLink,
   Badge,
   Card,
@@ -115,15 +116,7 @@ export default async function ThesisPage({
   const horizon = daysBetween(dayOf(postedMs), t.checkDate);
   const replay = replayWindows(prices, t.condition, target / t.priceAtPost, horizon);
   const record = records.get(t.wallet);
-  // Green when most checked calls hit, red when most missed.
-  const accuracyTone =
-    record && record.checked > 0
-      ? record.hits * 2 > record.checked
-        ? 'positive'
-        : record.hits * 2 < record.checked
-          ? 'negative'
-          : 'neutral'
-      : 'neutral';
+  const accuracy = record?.checked ? accuracyTone(record.hits, record.checked) : 'neutral';
   // The same hash of the text the wallet signed, so anyone can check the body was not altered.
   const fingerprint = await sha256Hex(t.body);
   const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
@@ -160,7 +153,7 @@ export default async function ThesisPage({
               title={`${record.hits} of ${record.checked} checked calls right`}
             >
               Accuracy{' '}
-              <span className={cn('font-medium', toneText[accuracyTone])}>{share(record.hits / record.checked)}</span>
+              <span className={cn('font-medium', toneText[accuracy])}>{share(record.hits / record.checked)}</span>
             </span>
           ) : (
             <NewCaller />
@@ -269,7 +262,7 @@ export default async function ThesisPage({
                   title={`${record.hits} of ${record.checked} checked calls right`}
                 >
                   <span className='text-general-muted-foreground text-xs'>Accuracy</span>
-                  <span className={cn(TEXT, 'font-medium text-base tabular-nums', toneText[accuracyTone])}>
+                  <span className={cn(TEXT, 'font-medium text-base tabular-nums', toneText[accuracy])}>
                     {share(record.hits / record.checked)}
                   </span>
                 </span>

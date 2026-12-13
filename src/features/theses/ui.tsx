@@ -182,6 +182,10 @@ export function Chip({ label, value, tone, icon }: { label: string; value: React
 
 export type Tone = 'positive' | 'negative' | 'pending' | 'neutral';
 
+/** Colour of an author's accuracy: green when most checked calls hit, red when most missed. */
+export const accuracyTone = (hits: number, checked: number): Exclude<Tone, 'pending'> =>
+  hits * 2 > checked ? 'positive' : hits * 2 < checked ? 'negative' : 'neutral';
+
 /** Colour of a dollar amount. Under half a cent shows as $0, so it is neutral. */
 export const toneOf = (n: number | null | undefined): Tone =>
   n === null || n === undefined || Math.abs(n) < 0.005 ? 'neutral' : n > 0 ? 'positive' : 'negative';

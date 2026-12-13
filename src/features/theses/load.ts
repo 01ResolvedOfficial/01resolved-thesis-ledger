@@ -12,6 +12,7 @@ import { getThesis, hitRecords, type Thesis } from '@/lib/theses';
 import type { ChartData, ChartPoint } from './CallChart';
 import { conditionText, date, pct, share, stamp, target as targetText, usd } from './format';
 import type { SnapshotData } from './SnapshotImage';
+import { accuracyTone } from './ui';
 
 export const loadProject = cache(async (slug: string) => {
   const project = await projectData().project(slug);
@@ -89,10 +90,9 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
     title: t.title,
     status: t.result ? t.result.result : 'open',
     handle: t.handle,
-    hitRate:
-      record && record.checked > 0
-        ? { share: share(record.hits / record.checked), detail: `${record.hits} of ${record.checked}` }
-        : null,
+    accuracy: record?.checked
+      ? { share: share(record.hits / record.checked), tone: accuracyTone(record.hits, record.checked) }
+      : null,
     call: `${t.symbol} ${conditionText(t.condition)}`,
     target: targetText(t.targetUsd),
     ends: date(t.checkDate),
