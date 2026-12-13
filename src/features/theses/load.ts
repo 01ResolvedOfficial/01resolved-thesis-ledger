@@ -35,7 +35,12 @@ export async function chartPoints(slug: string, mint: string, live: number | nul
   ]);
   const points: ChartPoint[] = [
     ...prices.map((p) => ({ t: dayStartMs(p.day), price: p.usd })),
-    ...nav.history.map((h) => ({ t: Date.parse(h.at), nav: h.navAsUsd })),
+    ...nav.history.map((h) => ({
+      t: Date.parse(h.at),
+      nav: h.navAsUsd,
+      treasury: h.treasuryUsd,
+      adjSupply: h.adjSupply,
+    })),
     ...nav.projected.map((p) => ({ t: Date.parse(p.at), projNav: p.navAsUsd })),
   ];
   if (live !== null) points.push({ t: Date.now(), price: live });

@@ -22,6 +22,8 @@ export interface ProjectHistoryPoint {
   readonly navAsUsd: number;
   readonly premiumPct: number;
   readonly treasuryUsd: number;
+  /** Supply less treasury and other excluded holdings: the shares NAV/AS divides by. */
+  readonly adjSupply: number;
 }
 
 /** A decision market, placed on the chart where it closed. */

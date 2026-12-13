@@ -67,7 +67,13 @@ type Growth = {
   }[];
 };
 type NavAsChart = {
-  historical: { timestamp: string; navAs: string; premiumDiscountPct: string; treasuryValueUsd: string }[];
+  historical: {
+    timestamp: string;
+    navAs: string;
+    premiumDiscountPct: string;
+    treasuryValueUsd: string;
+    adjustedSupply: string;
+  }[];
   projected: { timestamp: string; navAs: string }[] | null;
   decisionMarkets:
     | {
@@ -143,6 +149,7 @@ export class ResolvedAdapter implements ProjectDataAdapter {
         navAsUsd: Number(p.navAs),
         premiumPct: Number(p.premiumDiscountPct),
         treasuryUsd: Number(p.treasuryValueUsd),
+        adjSupply: Number(p.adjustedSupply),
       })),
       projected: (chart.projected ?? []).flatMap((p) => {
         const navAsUsd = num(p.navAs);

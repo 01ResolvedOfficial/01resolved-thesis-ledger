@@ -20,7 +20,7 @@ import {
 import type { MarketMark } from '@/adapters/project-data';
 import { requiredMove } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
-import { date, pct, usd } from './format';
+import { amount, date, pct, usd, usdCompact } from './format';
 import { buttonClass, cn } from './ui';
 
 export interface ChartPoint {
@@ -29,6 +29,8 @@ export interface ChartPoint {
   readonly nav?: number;
   /** NAV/AS forecast by 01Resolved at the current monthly allowance. */
   readonly projNav?: number;
+  readonly treasury?: number;
+  readonly adjSupply?: number;
 }
 
 export interface ChartData {
@@ -316,6 +318,12 @@ export function CallChart({
   const { from, to } = win;
   const shown = points.filter((p) => p.t >= from && p.t <= to);
   const rows = toRows(shown);
+  // Everything known on each day, for the hover card: price and NAV/AS arrive as separate points.
+  const byDay = new Map<string, ChartPoint>();
+  for (const p of points) {
+    const day = dayOf(p.t);
+    byDay.set(day, { ...byDay.get(day), ...p });
+  }
   const hasNav = shown.some((p) => p.nav !== undefined);
   // The forecast starts from the last NAV/AS on record so the two lines join.
   const lastNavPoint = points.findLast((p) => p.nav !== undefined);
@@ -414,14 +422,12 @@ export function CallChart({
                   width={48}
                 />
                 <Tooltip
-                  labelFormatter={(t) => date(new Date(Number(t)).toISOString())}
-                  formatter={(v, name) => [usd(Number(v)), name]}
-                  contentStyle={{
-                    borderRadius: 6,
-                    border: '1px solid var(--general-border)',
-                    background: 'var(--general-background)',
-                    fontSize: 12,
-                  }}
+                  cursor={{ stroke: C.guide, strokeDasharray: '3 3' }}
+                  content={({ active, label }) =>
+                    active && label !== undefined ? (
+                      <ChartTip day={byDay.get(dayOf(Number(label)))} t={Number(label)} layers={layers} />
+                    ) : null
+                  }
                 />
                 {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.call} fillOpacity={0.08} />}
                 <ReferenceLine x={startMs} stroke={C.call} label={marker(startLabel, 'insideTopLeft')} />
@@ -1097,6 +1103,58 @@ function MarketCard({
         >
           View Decision Market
         </a>
+      )}
+    </div>
+  );
+}
+
+/** The hover card, as on 01resolved.com's NAV chart: the day, each series with its legend mark, then Prem/Disc. */
+function ChartTip({ day, t, layers }: { day: ChartPoint | undefined; t: number; layers: Layers }) {
+  if (!day) return null;
+  const nav = layers.nav ? day.nav : undefined;
+  const prem = day.price !== undefined && day.nav ? day.price / day.nav - 1 : undefined;
+  const mark = (node: ReactNode) => (
+    <span className='flex size-6 shrink-0 items-center justify-center rounded-full border border-general-border'>
+      {node}
+    </span>
+  );
+  const row = (label: string, value: string, icon: ReactNode = <span className='size-6 shrink-0' />) => (
+    <div key={label} className='flex items-center gap-3'>
+      {icon}
+      <span className='flex-1 text-general-muted-foreground'>{label}</span>
+      <span className='font-medium text-general-foreground tabular-nums'>{value}</span>
+    </div>
+  );
+  return (
+    <div className='flex min-w-56 flex-col gap-2.5 rounded-lg border border-general-border bg-popover-popover p-4 font-open-sauce-one text-sm leading-normal shadow-lg'>
+      <span className='text-general-muted-foreground'>{axisDate.format(t)}</span>
+      {day.price !== undefined && row('Token Price', usd(day.price), mark(<Dash color={C.premium} />))}
+      {nav !== undefined && row('NAV/AS', usd(nav), mark(<Dash color={C.nav} />))}
+      {nav !== undefined && day.adjSupply !== undefined && row('Adj. Supply', amount(day.adjSupply))}
+      {nav !== undefined && day.treasury !== undefined && row('Treasury', usdCompact(day.treasury))}
+      {layers.forecast &&
+        day.projNav !== undefined &&
+        row(
+          'Projected NAV/AS',
+          usd(day.projNav),
+          mark(<span className='w-2.5 border-t border-dashed' style={{ borderColor: C.nav }} />)
+        )}
+      {layers.premDisc && prem !== undefined && (
+        <>
+          <span className='h-px w-full bg-general-border' />
+          <div className='flex items-center gap-3'>
+            {mark(
+              <span
+                className='size-3.5 rounded-full opacity-40'
+                style={{ backgroundColor: prem >= 0 ? C.premium : C.discount }}
+              />
+            )}
+            <span className='flex-1 text-general-muted-foreground'>Prem/Disc</span>
+            <span className='font-medium tabular-nums' style={{ color: prem >= 0 ? C.premium : C.discount }}>
+              {pct(prem, true, 2)}
+            </span>
+          </div>
+        </>
       )}
     </div>
   );
