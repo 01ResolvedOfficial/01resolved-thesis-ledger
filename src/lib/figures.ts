@@ -55,10 +55,10 @@ export function callFigures(
   return [
     ...(target === null
       ? []
-      : [{ id: 'target_price', label: 'Target price', group: 'Call', format: 'usd_price' as const, value: target }]),
+      : [{ id: 'target_price', label: 'Target Price', group: 'Call', format: 'usd_price' as const, value: target }]),
     ...(call.checkDate === null
       ? []
-      : [{ id: 'target_date', label: 'Target date', group: 'Call', format: 'date' as const, value: call.checkDate }]),
+      : [{ id: 'target_date', label: 'Target Date', group: 'Call', format: 'date' as const, value: call.checkDate }]),
     ...(target === null || !priceUsd
       ? []
       : [

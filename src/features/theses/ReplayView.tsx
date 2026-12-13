@@ -111,7 +111,7 @@ export function ReplayView({
                   body: 'On the CoinGecko price at 00:00 UTC on the check date, the same rule as a posted thesis.',
                 },
                 {
-                  title: 'Past odds',
+                  title: 'Past Odds',
                   body: 'How often the same move, over the same number of days, happened from every other start date in the price history.',
                 },
                 {
@@ -139,7 +139,7 @@ export function ReplayView({
                 ]}
               />
             </Field>
-            <Field label='Target price'>
+            <Field label='Target Price'>
               <div className='relative'>
                 <span className='-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-general-muted-foreground text-sm'>
                   $
@@ -154,18 +154,18 @@ export function ReplayView({
               </div>
             </Field>
             <div className='grid grid-cols-2 gap-4'>
-              <Field label='Posted on'>
+              <Field label='Posted On'>
                 <DatePicker
-                  label='Posted on'
+                  label='Posted On'
                   min={firstDay}
                   max={lastDay}
                   value={call.from}
                   onChange={(from) => set({ from })}
                 />
               </Field>
-              <Field label='Check date'>
+              <Field label='Check Date'>
                 <DatePicker
-                  label='Check date'
+                  label='Check Date'
                   min={firstDay}
                   max={lastDay}
                   value={call.to}

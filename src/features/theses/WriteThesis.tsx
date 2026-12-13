@@ -415,7 +415,7 @@ export function WriteThesis({
               />
             </Field>
             <div className='grid grid-cols-2 gap-4'>
-              <Field label='Target price'>
+              <Field label='Target Price'>
                 <div className='relative'>
                   <span className='-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-general-muted-foreground text-sm'>
                     $
@@ -430,9 +430,9 @@ export function WriteThesis({
                   />
                 </div>
               </Field>
-              <Field label='Target date'>
+              <Field label='Target Date'>
                 <DatePicker
-                  label='Target date'
+                  label='Target Date'
                   min={tomorrow}
                   max={latest}
                   value={checkDate}
@@ -449,7 +449,7 @@ export function WriteThesis({
                 {/* A distance to the target, not a gain: left uncoloured. */}
                 {move !== null ? pct(move, true) : '—'}
               </StatRow>
-              <StatRow label='Past odds'>
+              <StatRow label='Past Odds'>
                 {replay && targetUsd && horizon !== null ? (
                   <HitRate
                     slug={project.slug}
@@ -572,8 +572,8 @@ export function WriteThesis({
             <StatRow label='Call'>
               {condition === 'at_or_above' ? 'At or Above' : 'At or Below'} {targetText(targetUsd)}
             </StatRow>
-            <StatRow label='Scored on'>{date(checkDate)}, 00:00 UTC</StatRow>
-            <StatRow label='Price now'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
+            <StatRow label='Scored On'>{date(checkDate)}, 00:00 UTC</StatRow>
+            <StatRow label='Price Now'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
             <StatRow label='Posted'>Now, when you sign</StatRow>
             <StatRow label='Wallet'>{shortKey(wallet)}</StatRow>
           </div>
@@ -603,7 +603,7 @@ export function WriteThesis({
   );
 }
 
-const POSITION_COLUMNS = ['Amount', 'Value', 'Avg. Price', 'Cost known', 'Unrealised PnL', 'PnL at Target'] as const;
+const POSITION_COLUMNS = ['Amount', 'Value', 'Avg. Price', 'Cost Known', 'Unrealised PnL', 'PnL at Target'] as const;
 
 /** One position row, as the positions table on the author page. */
 function PositionTable({ symbol, cells }: { symbol: string; cells: readonly ReactNode[] }) {

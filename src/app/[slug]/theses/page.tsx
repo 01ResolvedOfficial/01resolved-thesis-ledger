@@ -156,7 +156,7 @@ export default async function ThesesPage({
                 <Th>Author</Th>
                 <Th>On</Th>
                 <Th>Call</Th>
-                <Th>Check date</Th>
+                <Th>Check Date</Th>
                 <Th className={num}>Price</Th>
                 <Th className={num}>Needs</Th>
                 <Th className={num}>Holds</Th>

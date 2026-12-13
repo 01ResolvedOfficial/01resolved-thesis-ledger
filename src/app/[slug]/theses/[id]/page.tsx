@@ -222,7 +222,7 @@ export default async function ThesisPage({
             </div>
             <Rule />
             <div className='flex flex-col gap-2.5'>
-              <StatRow label='Past odds' icon={<History />}>
+              <StatRow label='Past Odds' icon={<History />}>
                 <HitRate
                   slug={slug}
                   condition={t.condition}
@@ -292,7 +292,7 @@ export default async function ThesisPage({
               {t.holdingAtPost > 0 && (
                 <>
                   {/* Cost is only known for tokens bought by swap or in the ICO. Below 100% the basis says so. */}
-                  <StatRow label='Cost basis' icon={<Tag />}>
+                  <StatRow label='Cost Basis' icon={<Tag />}>
                     <span title={`Cost known for ${share(t.costKnownAtPost)} of the holding`}>
                       {t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)}
                       {share(t.costKnownAtPost) !== '100%' && (
@@ -303,7 +303,7 @@ export default async function ThesisPage({
                     </span>
                   </StatRow>
                   {atNow && (
-                    <StatRow label={t.result ? 'PnL at check' : 'PnL today'} icon={<Clock />}>
+                    <StatRow label={t.result ? 'PnL at Check' : 'PnL Today'} icon={<Clock />}>
                       <Pnl usd={atNow.usd} ofCost={atNow.pct} />
                     </StatRow>
                   )}
@@ -373,14 +373,14 @@ export default async function ThesisPage({
           <>
             {t.holdingAtPost > 0 && (
               <div className='grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6'>
-                <MetricCard label='Held at posting' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
-                <MetricCard label='Avg. buy price' value={t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)} />
-                <MetricCard label='Cost known' value={share(t.costKnownAtPost)} />
+                <MetricCard label='Held at Posting' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
+                <MetricCard label='Avg. Buy Price' value={t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)} />
+                <MetricCard label='Cost Known' value={share(t.costKnownAtPost)} />
                 {(
                   [
-                    ['PnL at posting', atPost],
-                    [t.result ? 'PnL at check' : 'PnL today', atNow],
-                    ['PnL if it hits', atTarget],
+                    ['PnL at Posting', atPost],
+                    [t.result ? 'PnL at Check' : 'PnL Today', atNow],
+                    ['PnL at Target', atTarget],
                   ] as const
                 ).map(([label, p]) => (
                   <MetricCard key={label} label={label} value={<Pnl usd={p?.usd ?? null} ofCost={p?.pct} />} />
@@ -396,11 +396,11 @@ export default async function ThesisPage({
                     summary={`Buys are valued at ${t.result ? 'the price at check' : "today's price"}. Sells are measured against the average buy price at posting.`}
                     sections={[
                       {
-                        title: 'Which trades',
+                        title: 'Which Trades',
                         body: `Every ${t.symbol} swap by this wallet from 30 days before posting onward.`,
                       },
                       {
-                        title: 'Cost known',
+                        title: 'Cost Known',
                         body: 'Only tokens with a known cost, from swaps or the ICO, are priced. The rest are never priced at zero.',
                       },
                     ]}

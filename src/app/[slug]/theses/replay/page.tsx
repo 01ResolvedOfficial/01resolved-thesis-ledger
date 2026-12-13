@@ -68,12 +68,12 @@ export default async function ReplayPage({
                 {replay.result === 'hit' ? 'Hit' : 'Missed'}
               </span>
             </StatRow>
-            <StatRow label='Price when posted'>{usd(replay.priceAtPost)}</StatRow>
-            <StatRow label='Price at check'>{usd(replay.priceAtCheck)}</StatRow>
+            <StatRow label='Price When Posted'>{usd(replay.priceAtPost)}</StatRow>
+            <StatRow label='Price at Check'>{usd(replay.priceAtCheck)}</StatRow>
             <StatRow label='Needed'>
               {pct(move, true)} in {daysBetween(from, to)} days
             </StatRow>
-            <StatRow label='Past odds'>
+            <StatRow label='Past Odds'>
               {replay.others.windows ? share(replay.others.hits / replay.others.windows) : '—'}
             </StatRow>
           </div>

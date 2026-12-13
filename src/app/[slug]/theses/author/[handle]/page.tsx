@@ -71,11 +71,11 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
       </div>
 
       <div className='grid grid-cols-2 gap-4 lg:grid-cols-4'>
-        <MetricCard label='Checked calls' value={checked.length ? `${hits} of ${checked.length} hit` : '0'} />
-        <MetricCard label='Open calls' value={open} />
-        <MetricCard label='Posted while holding' value={`${whileHolding} of ${theses.length} calls`} />
+        <MetricCard label='Checked Calls' value={checked.length ? `${hits} of ${checked.length} hit` : '0'} />
+        <MetricCard label='Open Calls' value={open} />
+        <MetricCard label='Posted While Holding' value={`${whileHolding} of ${theses.length} calls`} />
         <MetricCard
-          label='Unrealised PnL on called tokens'
+          label='Unrealised PnL on Called Tokens'
           value={priced.length ? <span className={toneText[toneOf(unrealised)]}>{signedUsd(unrealised)}</span> : '—'}
         />
       </div>
@@ -90,7 +90,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                 <Th>Call</Th>
                 <Th>Posted</Th>
                 <Th className='text-right'>At posting</Th>
-                <Th className='text-right'>Position at posting</Th>
+                <Th className='text-right'>Position at Posting</Th>
                 <Th className='text-right'>At check</Th>
                 <Th>Result</Th>
               </tr>
@@ -139,7 +139,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                 <Th className='text-right'>Amount</Th>
                 <Th className='text-right'>Value</Th>
                 <Th className='text-right'>Avg. Price</Th>
-                <Th className='text-right'>Cost known</Th>
+                <Th className='text-right'>Cost Known</Th>
                 <Th className='text-right'>Trades</Th>
                 <Th className='text-right'>Unrealised PnL</Th>
                 <Th className='text-right'>Realised PnL</Th>

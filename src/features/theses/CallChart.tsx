@@ -413,7 +413,7 @@ export function CallChart({
       label: layers.forecast ? 'Projected NAV/AS' : 'NAV/AS',
       dashed: layers.forecast,
     },
-    targetUsd !== null && { value: targetUsd, color: C.ink, label: 'Target price' },
+    targetUsd !== null && { value: targetUsd, color: C.ink, label: 'Target Price' },
   ].filter((tag) => tag !== false);
   const spread = spreadTags(wanted.map((tag) => yOf(tag.value)));
   const tags = wanted.map((tag, i) => ({ ...tag, top: spread[i] ?? yOf(tag.value) }));
@@ -651,6 +651,7 @@ export function CallChart({
           {drag && path && (
             <Handles drag={drag} path={path} from={from} to={to} top={top} plot={plot} color={pathColor} />
           )}
+          {!drag && path && <TargetTip path={path} from={from} to={to} top={top} plot={plot} color={pathColor} />}
           {markets.length > 0 && <MarketMarks markets={markets} from={from} to={to} plot={plot} />}
         </div>
         <div className='relative z-10 shrink-0 font-open-sauce-one' style={{ width: 60 }}>
@@ -729,7 +730,7 @@ export function CallChart({
         )}
         {targetUsd !== null && (
           <LegendItem
-            label={path ? 'Call' : 'Target price'}
+            label={path ? 'Call' : 'Target Price'}
             swatch={
               <span className={swatchFrame}>
                 <span
@@ -1070,6 +1071,51 @@ function Handles({
   );
 }
 
+/** The target dot at the call's end, with its own hover card: the price rows stop at today, so the chart's tooltip never reaches it. */
+function TargetTip({
+  path,
+  from,
+  to,
+  top,
+  plot,
+  color,
+}: {
+  path: readonly [{ x: number; y: number }, { x: number; y: number }];
+  from: number;
+  to: number;
+  top: number;
+  plot: number;
+  color: string;
+}) {
+  const [end, start] = [path[1], path[0]];
+  return (
+    <div className='pointer-events-none absolute z-10' style={{ top: TOP, height: plot, left: 48, right: 8 }}>
+      <div
+        className='group -translate-x-1/2 -translate-y-1/2 pointer-events-auto absolute flex size-5 items-center justify-center'
+        style={{ left: `${((end.x - from) / (to - from)) * 100}%`, top: plot * (1 - Math.min(end.y, top) / top) }}
+      >
+        <span
+          className='size-2.5 rounded-full border-[1.5px] bg-general-background transition-transform group-hover:scale-125'
+          style={{ borderColor: color }}
+        />
+        <div className='absolute top-1/2 right-full mr-2 hidden min-w-48 -translate-y-1/2 flex-col gap-2.5 rounded-lg border border-general-border bg-popover-popover p-4 font-open-sauce-one text-sm leading-normal shadow-lg group-hover:flex'>
+          <span className='text-general-muted-foreground'>{axisDate.format(end.x)}</span>
+          <div className='flex items-center gap-3'>
+            <span className='flex-1 text-general-muted-foreground'>Target Price</span>
+            <span className='font-medium text-popover-popover-foreground tabular-nums'>{usd(end.y)}</span>
+          </div>
+          <div className='flex items-center gap-3'>
+            <span className='flex-1 text-general-muted-foreground'>From Posting</span>
+            <span className='font-medium tabular-nums' style={{ color }}>
+              {pct(end.y / start.y - 1, true)}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type Mark = MarketMark & { readonly t: number };
 
 const OUTCOME_ICON = { passed: CircleCheck, failed: CircleX, open: CircleHelp } as const;
@@ -1208,7 +1254,7 @@ function ChartTip({ day, t, layers }: { day: ChartPoint | undefined; t: number; 
     <div key={label} className='flex items-center gap-3'>
       {icon}
       <span className='flex-1 text-general-muted-foreground'>{label}</span>
-      <span className='font-medium text-general-foreground tabular-nums'>{value}</span>
+      <span className='font-medium text-popover-popover-foreground tabular-nums'>{value}</span>
     </div>
   );
   return (
