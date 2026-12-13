@@ -343,37 +343,21 @@ export function WriteThesis({
           <section className='flex flex-col gap-4'>
             <SectionTitle>Your position</SectionTitle>
             {!wallet ? (
-              <div className='relative'>
-                {/* Illustrative row only: blurred and hidden from screen readers. */}
-                <div aria-hidden='true' className='pointer-events-none select-none opacity-60 blur-sm'>
-                  <PositionTable
-                    symbol={project.symbol}
-                    cells={['1,250', '$283.00', '$0.1800', '100%', '+$58.00', '+$147.00']}
-                  />
+              <div className='flex flex-col items-start gap-3 rounded-md border border-general-border p-4 md:flex-row md:items-center md:justify-between'>
+                <div className='flex items-center gap-3'>
+                  <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
+                  <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
+                    Connect a wallet to see your {project.symbol} amount, cost and PnL at your target.
+                  </p>
                 </div>
-                <div className='absolute inset-0 flex items-center justify-center p-4'>
-                  <div className='flex flex-col items-stretch justify-start gap-3 rounded-lg border border-general-unofficial-border-3 bg-general-background p-3 md:flex-row md:items-center md:justify-between md:gap-6'>
-                    <div className='flex flex-col items-stretch justify-start gap-0.5'>
-                      <div className='flex flex-nowrap items-center justify-start gap-3'>
-                        <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
-                        <p className='font-medium font-open-sauce-one text-general-foreground text-sm leading-normal'>
-                          Connect a wallet to see your position
-                        </p>
-                      </div>
-                      <p className='pl-7 font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
-                        Your {project.symbol} amount, cost and PnL at your target.
-                      </p>
-                    </div>
-                    <button
-                      type='button'
-                      className={buttonClass('default', 'sm', 'shrink-0')}
-                      onClick={() => setPicking(true)}
-                    >
-                      <WalletIcon />
-                      Connect Wallet
-                    </button>
-                  </div>
-                </div>
+                <button
+                  type='button'
+                  className={buttonClass('outline', 'sm', 'shrink-0')}
+                  onClick={() => setPicking(true)}
+                >
+                  <WalletIcon />
+                  Connect Wallet
+                </button>
               </div>
             ) : liveError ? (
               <div className='flex items-center justify-between gap-3'>
