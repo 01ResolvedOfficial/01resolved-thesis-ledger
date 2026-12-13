@@ -490,7 +490,7 @@ export function WriteThesis({
                 <button
                   type='button'
                   aria-label='Open the editor'
-                  title='Open the editor to format and add 01Resolved figures'
+                  title='Open the editor to format and add 01Resolved Data'
                   onClick={() => setDrafting(true)}
                   className={buttonClass('ghost', 'icon', 'absolute top-0.5 right-0.5')}
                 >
@@ -503,7 +503,7 @@ export function WriteThesis({
                   onClick={() => setDrafting(true)}
                   className='cursor-pointer font-open-sauce-one text-general-muted-foreground text-xs hover:underline'
                 >
-                  Format and add figures
+                  Format and add data
                 </button>
                 <Muted className='tabular-nums'>
                   {body.length} / {BODY_MAX}

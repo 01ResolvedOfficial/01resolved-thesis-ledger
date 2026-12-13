@@ -251,7 +251,7 @@ export function ThesisEditor({
                   aria-label='Why'
                   value={value}
                   placeholder={
-                    'Your reasoning. Type / to add a 01Resolved figure, such as NAV/AS or revenue. Paste a screenshot to add it.'
+                    'Your reasoning. Type / to add 01Resolved Data, such as NAV/AS or revenue. Paste a screenshot to add it.'
                   }
                   onChange={(e) => onText(e.target.value, e.target.selectionStart)}
                   onKeyDown={(e) => {
@@ -290,7 +290,7 @@ export function ThesisEditor({
               {slash && slashed.length > 0 && (
                 <div
                   role='listbox'
-                  aria-label='Figures'
+                  aria-label='01Resolved Data'
                   className='absolute inset-x-3 bottom-3 z-10 max-h-64 overflow-y-auto rounded-md border border-general-border bg-background p-1 shadow-md'
                 >
                   {slashed.map((v, i) => (
@@ -321,7 +321,7 @@ export function ThesisEditor({
                 <p className={cn(TEXT, 'text-semantic-error-foreground text-xs leading-normal')}>{attachError}</p>
               ) : (
                 <p className={cn(TEXT, 'text-general-muted-foreground text-xs leading-normal')}>
-                  Paste or attach images. Figures lock at the moment you sign.
+                  Paste or attach images. Data locks at the moment you sign.
                 </p>
               )}
               <p className={cn(TEXT, 'text-general-muted-foreground text-xs tabular-nums')}>
@@ -331,11 +331,11 @@ export function ThesisEditor({
           </div>
 
           <div className='flex min-h-0 flex-col gap-3 border-general-border p-6 max-md:border-t md:border-l'>
-            <p className={cn(TEXT, 'text-general-muted-foreground text-sm leading-normal')}>Figures</p>
+            <p className={cn(TEXT, 'text-general-muted-foreground text-sm leading-normal')}>01Resolved Data</p>
             <div className='relative'>
               <Search className='-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-general-muted-foreground' />
               <input
-                aria-label='Search figures'
+                aria-label='Search 01Resolved Data'
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder='Search'
@@ -382,7 +382,7 @@ export function ThesisEditor({
                 </div>
               ))}
               {listed.length === 0 && (
-                <p className={cn(TEXT, 'px-2 pt-3 text-general-muted-foreground text-sm')}>No figure matches.</p>
+                <p className={cn(TEXT, 'px-2 pt-3 text-general-muted-foreground text-sm')}>Nothing matches.</p>
               )}
             </div>
           </div>

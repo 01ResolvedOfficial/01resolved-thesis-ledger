@@ -140,7 +140,7 @@ export default async function ThesisPage({
                 ])
               )}
             />
-            {t.figures && <Muted>01Resolved figures as of posting, {stamp(t.figures.at)}</Muted>}
+            {t.figures && <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>}
           </Card>
 
           <Card className='flex flex-col gap-4'>
