@@ -123,6 +123,7 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
       CHART
     ),
     chartFrom: date(new Date(chartFrom).toISOString()).replace(/, \d{4}$/, ''),
+    chartTo: date(new Date(Math.max(endMs, nowMs)).toISOString()).replace(/, \d{4}$/, ''),
     madeAt: stamp(new Date().toISOString()),
   };
 }

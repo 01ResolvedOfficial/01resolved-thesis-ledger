@@ -39,6 +39,8 @@ export interface SnapshotData {
   readonly chart: Sparkline | null;
   /** Where the chart starts: "Nov 29". */
   readonly chartFrom: string;
+  /** Where it ends: the check date, or today once that has passed. */
+  readonly chartTo: string;
   /** When the image was made: "Dec 13, 2026, 03:03 UTC". */
   readonly madeAt: string;
 }
@@ -266,9 +268,6 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             </div>
             <div style={{ display: 'flex', height: 1, width: '100%', backgroundColor: c.border }} />
             <div style={{ ...col, gap: 12, padding: 24 }}>
-              <span style={{ ...nowrap, display: 'flex', justifyContent: 'flex-end', fontSize: 16, color: c.subtle }}>
-                {`Since ${data.chartFrom}`}
-              </span>
               {ch ? (
                 // The page chart in small: the call's window shaded, the target dashed.
                 // biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the card around it
@@ -302,6 +301,12 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
                 </svg>
               ) : (
                 <span style={{ fontSize: 16, color: c.subtle }}>No price history</span>
+              )}
+              {ch && (
+                <div style={{ ...row, justifyContent: 'space-between', fontSize: 14, lineHeight: 1, color: c.subtle }}>
+                  <span>{data.chartFrom}</span>
+                  <span>{data.chartTo}</span>
+                </div>
               )}
             </div>
           </div>
