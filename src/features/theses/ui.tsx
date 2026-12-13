@@ -355,7 +355,11 @@ export function PillChoice({
           <span
             className={cn(
               TEXT,
-              'flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium text-general-muted-foreground text-sm leading-normal transition-all peer-checked:bg-general-background peer-checked:text-general-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring'
+              'flex flex-1 items-center justify-center whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium text-general-muted-foreground text-sm leading-normal transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring',
+              // WebKit does not always repaint peer-checked when a controlled radio changes outside a click.
+              value === undefined
+                ? 'peer-checked:bg-general-background peer-checked:text-general-foreground'
+                : value === o.value && 'bg-general-background text-general-foreground'
             )}
           >
             {o.label}
