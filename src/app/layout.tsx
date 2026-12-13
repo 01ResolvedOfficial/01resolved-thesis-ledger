@@ -5,6 +5,7 @@ import { fontOpenSauceOne } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_ORIGIN ?? 'http://localhost:3000'),
   title: 'Theses | 01Resolved',
   description: 'Wallet-signed price calls on ownership coins, scored on the CoinGecko price at 00:00 UTC.',
 };
