@@ -2,9 +2,9 @@
 // Price and 24H come from CoinGecko; FDV, NAV/AS and Prem/Disc from 01Resolved.
 
 import { Landmark, MessageSquare } from 'lucide-react';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Project } from '@/adapters/project-data';
+import { siteHref } from '@/lib/site';
 import { pct, usd, usdCompact } from './format';
 import { ChartColumn, Eye, FileText, Gem, Proposals, SquareArrowOutUpRight } from './icons';
 import { StickyHeader } from './StickyHeader';
@@ -48,14 +48,13 @@ export function ProjectHeader({
   priceUsd: number | null;
   change24hPct: number | null;
 }) {
-  const site = `https://01resolved.com/${project.slug}`;
   const tabs = [
-    { label: 'Overview', href: `${site}/overview`, icon: <Eye className='size-4' /> },
-    { label: 'Financials', href: `${site}/financials`, icon: <Gem className='size-4' /> },
-    { label: 'Proposals', href: `${site}/proposals`, icon: <Proposals className='size-3.5' /> },
-    { label: 'Rights', href: `${site}/rights`, icon: <Landmark className='size-3.5' /> },
-    { label: 'Reports', href: `${site}/reports`, icon: <FileText className='size-3.5' /> },
-    { label: 'Holders', href: `${site}/holders`, icon: <ChartColumn className='size-3.5' /> },
+    { label: 'Overview', href: siteHref(`/${project.slug}/overview`), icon: <Eye className='size-4' /> },
+    { label: 'Financials', href: siteHref(`/${project.slug}/financials`), icon: <Gem className='size-4' /> },
+    { label: 'Proposals', href: siteHref(`/${project.slug}/proposals`), icon: <Proposals className='size-3.5' /> },
+    { label: 'Rights', href: siteHref(`/${project.slug}/rights`), icon: <Landmark className='size-3.5' /> },
+    { label: 'Reports', href: siteHref(`/${project.slug}/reports`), icon: <FileText className='size-3.5' /> },
+    { label: 'Holders', href: siteHref(`/${project.slug}/holders`), icon: <ChartColumn className='size-3.5' /> },
     { label: 'Theses', href: `/${project.slug}/theses`, icon: <MessageSquare className='size-3.5' />, active: true },
   ];
 
@@ -172,10 +171,11 @@ export function ProjectHeader({
             </div>
           </div>
           <nav className='order-2 min-w-0 overflow-x-auto [scrollbar-width:none] md:order-1 group-data-[stuck=true]:md:hidden'>
+            {/* These leave this Next app behind the proxy, so they need document navigation. */}
             <div className='flex'>
               <div className='flex h-[2.813rem] flex-1 overflow-x-scroll p-0.25 shadow-[0rem_0rem_1.25rem_.125rem_rgba(185_185_185_0.25)] [scrollbar-width:none] md:flex-none [&::-webkit-scrollbar]:hidden'>
                 {tabs.map((tab) => (
-                  <Link
+                  <a
                     key={tab.label}
                     href={tab.href}
                     aria-current={tab.active ? 'page' : undefined}
@@ -201,7 +201,7 @@ export function ProjectHeader({
                     {tab.active && (
                       <div className='absolute bottom-0 z-[-1] h-px w-full rounded-none bg-general-foreground' />
                     )}
-                  </Link>
+                  </a>
                 ))}
               </div>
             </div>

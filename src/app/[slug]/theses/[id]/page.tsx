@@ -48,6 +48,7 @@ import { db } from '@/lib/db';
 import { pnlAt, tradePnl } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { marketData } from '@/lib/services';
+import { siteHref } from '@/lib/site';
 import { getThesis, hitRecords } from '@/lib/theses';
 
 const TRADE_ROWS = 10;
@@ -164,7 +165,7 @@ export default async function ThesisPage({
           <div className='flex flex-wrap items-center gap-2'>
             <StanceTag thesis={t} />
             <a
-              href={`https://01resolved.com/${slug}/proposals/${t.proposal.publicKey}`}
+              href={siteHref(`/${slug}/proposals/${t.proposal.publicKey}`)}
               className={cn(TEXT, 'text-general-hyperlink text-xs underline-offset-2 hover:underline')}
             >
               On proposal: {t.proposal.title}

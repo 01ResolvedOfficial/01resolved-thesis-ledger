@@ -1,22 +1,25 @@
+import { siteHref } from '@/lib/site';
 import { Mark, Wordmark } from './Brand';
 import { Search } from './icons';
 import { ThemeToggle } from './ThemeToggle';
 
-// The 01Resolved top bar. Links leave for the main site, where those pages live.
-const SITE = 'https://01resolved.com';
-
+// The 01Resolved top bar. Its links stay on the host serving this page, so staging stays on staging.
 const links = [
-  { label: 'Ownership Coins', href: `${SITE}/ownership-coins` },
-  { label: 'Decision Markets', href: `${SITE}/decision-markets` },
-  { label: 'Research', href: `${SITE}/research/` },
+  { label: 'Ownership Coins', href: siteHref('/ownership-coins') },
+  { label: 'Decision Markets', href: siteHref('/decision-markets') },
+  { label: 'Research', href: siteHref('/research/') },
 ] as const;
 
 export function SiteHeader() {
   return (
-    <header className='sticky top-0 z-100 h-16 bg-black py-4'>
+    <header className='sticky top-0 z-100 h-16 bg-black py-4 dark:shadow-[inset_0_-1px_0_#1f1f1f]'>
       <div className='container flex flex-nowrap items-center justify-between gap-1'>
         <div className='flex shrink-0 flex-nowrap items-center gap-4'>
-          <a href={SITE} className='inline-flex items-center gap-1 text-white sm:gap-2' aria-label='01Resolved'>
+          <a
+            href={siteHref('/')}
+            className='inline-flex items-center gap-1 text-white sm:gap-2'
+            aria-label='01Resolved'
+          >
             <Mark className='h-8 w-4 overflow-visible md:h-9 md:w-4.5' />
             <Wordmark className='h-3.5 w-24 sm:w-28 md:h-4 md:w-31' />
           </a>
@@ -32,7 +35,7 @@ export function SiteHeader() {
         </div>
         <div className='flex min-w-0 flex-nowrap items-center gap-2 xl:gap-4'>
           <a
-            href={`${SITE}/ownership-coins`}
+            href={siteHref('/ownership-coins')}
             className='relative hidden h-9 min-w-24 shrink items-center rounded-md border border-[#171717] bg-input pr-3 pl-10 text-general-muted-foreground text-sm shadow-xs lg:flex lg:w-44 xl:w-64'
           >
             <Search className='-translate-y-1/2 absolute top-1/2 left-3 size-4 text-neutral-600' aria-hidden='true' />
@@ -40,7 +43,7 @@ export function SiteHeader() {
           </a>
           <ThemeToggle />
           <a
-            href={SITE}
+            href={siteHref('/')}
             className='inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-[#F5F5F5] px-4 py-2 font-medium text-[#0A0A0A] text-sm shadow-xs transition-all hover:bg-[rgba(245,245,245,0.5)]'
           >
             Sign In
@@ -60,10 +63,10 @@ const social =
 export function SiteFooter() {
   return (
     <footer className='border-t border-t-general-border bg-general-background-alt'>
-      <div className='container flex flex-col items-start justify-center gap-4 pt-4 md:min-h-21 md:items-start md:justify-between md:gap-6 lg:min-h-23.5 lg:flex-row lg:items-center lg:gap-4'>
+      <div className='container flex flex-col items-start justify-center gap-4 pt-4 md:min-h-21 md:items-center md:justify-between md:gap-6 lg:min-h-23.5 lg:flex-row lg:items-center lg:gap-4'>
         <div className='flex items-center gap-4'>
           <a
-            href={SITE}
+            href={siteHref('/')}
             className='inline-flex items-center gap-2 text-general-muted-foreground'
             aria-label='01Resolved'
           >
@@ -91,7 +94,7 @@ export function SiteFooter() {
         </div>
         <div className='flex flex-col items-start gap-4 max-md:w-full md:gap-6 lg:flex-row lg:items-center lg:gap-4'>
           <div className='gap-2 max-md:grid max-md:w-full max-md:grid-cols-2 md:flex md:items-center md:gap-4'>
-            <a href={`${SITE}/about`} target='_blank' rel='noopener noreferrer' className={`order-1 ${footerLink}`}>
+            <a href={siteHref('/about')} target='_blank' rel='noopener noreferrer' className={`order-1 ${footerLink}`}>
               About
             </a>
             <a
@@ -102,21 +105,21 @@ export function SiteFooter() {
             >
               OpenBooks
             </a>
-            <a href={`${SITE}/pricing`} className={`order-6 text-nowrap ${footerLink}`}>
+            <a href={siteHref('/pricing')} className={`order-6 text-nowrap ${footerLink}`}>
               API &amp; MCP
             </a>
             <a
-              href={`${SITE}/docs`}
+              href={siteHref('/docs')}
               target='_blank'
               rel='noopener noreferrer'
               className={`order-5 text-nowrap ${footerLink}`}
             >
               Docs
             </a>
-            <a href={`${SITE}/privacy-policy`} className={`order-2 ${footerLink}`}>
+            <a href={siteHref('/privacy-policy')} className={`order-2 ${footerLink}`}>
               Privacy Policy
             </a>
-            <a href={`${SITE}/terms-of-service`} className={`order-4 ${footerLink}`}>
+            <a href={siteHref('/terms-of-service')} className={`order-4 ${footerLink}`}>
               Terms of Service
             </a>
           </div>

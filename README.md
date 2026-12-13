@@ -132,7 +132,7 @@ rewrites: async () => [
 ];
 ```
 
-Set `SITE_ORIGIN=https://thesis.01resolved.com` so link previews use absolute snapshot URLs, and `ASSET_PREFIX=https://thesis.01resolved.com` so scripts, styles and fonts load from the ledger's own host.
+Set `SITE_ORIGIN=https://thesis.01resolved.com` so link previews use absolute snapshot URLs, and `ASSET_PREFIX=https://thesis.01resolved.com` so scripts and styles load from the ledger's own host. Navigation links are relative by default so the proxy keeps visitors on the current host; set `RESOLVED_WEB_ORIGIN` only when the app is served standalone away from the proxy. Open Sauce One is inlined into the stylesheet because cross-origin font files do not reliably get CORS headers on Amplify static assets.
 
 ## Known limits
 
