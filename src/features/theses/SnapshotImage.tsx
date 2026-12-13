@@ -179,7 +179,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             <div style={{ ...row }}>
               {stat('Past odds', data.pastOdds)}
               {stat(
-                'Author hit rate',
+                'Author accuracy',
                 data.hitRate ? (
                   <div style={{ ...row, alignItems: 'baseline', gap: 8 }}>
                     <span>{data.hitRate.share}</span>

@@ -238,30 +238,38 @@ export default async function ThesisPage({
           </Card>
 
           <Card className='flex flex-col gap-3'>
-            <CardLabel>
-              <TextLink href={`/${slug}/theses/author/${t.handle}`} className='text-general-foreground'>
-                @{t.handle}
-              </TextLink>
-            </CardLabel>
-            {/* The author's record across every token: the first thing to weigh before the call itself. */}
-            <div className='flex items-end justify-between gap-3'>
-              <div className='flex flex-col gap-0.5'>
-                <Muted>Hit rate</Muted>
-                <span className={cn(TEXT, 'font-medium text-2xl text-general-foreground tabular-nums')}>
-                  {record && record.checked > 0 ? share(record.hits / record.checked) : '—'}
+            {/* The author's record across every token: green when most checked calls hit, red when most missed. */}
+            <div className='flex items-baseline justify-between gap-3'>
+              <CardLabel>
+                <TextLink href={`/${slug}/theses/author/${t.handle}`} className='text-general-foreground'>
+                  @{t.handle}
+                </TextLink>
+              </CardLabel>
+              {record && record.checked > 0 ? (
+                <span
+                  className='flex items-baseline gap-1.5'
+                  title={`${record.hits} of ${record.checked} checked calls right`}
+                >
+                  <Muted>Accuracy</Muted>
+                  <span
+                    className={cn(
+                      TEXT,
+                      'font-medium text-base tabular-nums',
+                      toneText[
+                        record.hits * 2 > record.checked
+                          ? 'positive'
+                          : record.hits * 2 < record.checked
+                            ? 'negative'
+                            : 'neutral'
+                      ]
+                    )}
+                  >
+                    {share(record.hits / record.checked)}
+                  </span>
                 </span>
-              </div>
-              <Muted className='text-right'>
-                {record && record.checked > 0 ? (
-                  <>
-                    {record.hits} of {record.checked} checked calls hit
-                    <br />
-                    {record.posted - record.checked} still open
-                  </>
-                ) : (
-                  'Unknown'
-                )}
-              </Muted>
+              ) : (
+                <Muted>Accuracy unknown</Muted>
+              )}
             </div>
             <Rule />
             <div className='flex flex-col gap-2.5'>
