@@ -334,7 +334,7 @@ export function WriteThesis({
                   className={buttonClass('outline', 'sm')}
                 >
                   <Play />
-                  Replay
+                  Backtest
                 </Link>
               }
             />

@@ -286,7 +286,7 @@ export function CallChart({
   startLabel: string;
   checkMs: number | null;
   todayMs: number;
-  /** A button at the right of the toolbar, as Replay on the write page. */
+  /** A button at the right of the toolbar, as Backtest on the write page. */
   action?: ReactNode;
   /** Lets the writer set the level and check date by clicking the chart. */
   pick?: Pick;

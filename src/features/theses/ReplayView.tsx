@@ -96,15 +96,15 @@ export function ReplayView({
 
         <Card className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
           <div className='flex items-center gap-2'>
-            <SectionTitle>Replay a Call</SectionTitle>
+            <SectionTitle>Backtest a Call</SectionTitle>
             <InfoTip
-              title='Replay a Call'
+              title='Backtest a Call'
               side='bottom'
               summary='Tests a call as if it had been posted on an earlier date.'
               sections={[
                 {
                   title: 'How to use it',
-                  body: 'Drag either end of the call on the chart, or edit the fields, then Replay.',
+                  body: 'Drag either end of the call on the chart, or edit the fields, then Backtest.',
                 },
                 {
                   title: 'How it is scored',
@@ -116,7 +116,7 @@ export function ReplayView({
                 },
                 {
                   title: 'Is it posted?',
-                  body: "No. A replay is never posted and never counts toward an author's record.",
+                  body: "No. A backtest is never posted and never counts toward an author's record.",
                 },
               ]}
             />
@@ -174,7 +174,7 @@ export function ReplayView({
               </Field>
             </div>
             <button type='submit' disabled={pending} className={buttonClass('default', 'default', 'w-full')}>
-              {pending ? 'Replaying…' : 'Replay'}
+              {pending ? 'Testing…' : 'Backtest'}
             </button>
           </form>
           {children}
