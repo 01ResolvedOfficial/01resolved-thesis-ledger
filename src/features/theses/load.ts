@@ -91,7 +91,7 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
   const horizon = daysBetween(dayOf(Date.parse(t.postedAt)), t.checkDate);
   const replay = replayWindows(prices, t.condition, goal / t.priceAtPost, horizon);
   const record = records.get(t.wallet);
-  // The chart shows twice the call's length before posting, two weeks at least, up to the check date.
+  // The chart shows twice the call's length before posting, two weeks at least, then the call to its check date.
   const postedMs = Date.parse(t.postedAt);
   const endMs = dayStartMs(t.checkDate);
   const nowMs = t.result ? endMs : Date.now();
@@ -123,6 +123,7 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
       CHART
     ),
     chartFrom: date(new Date(chartFrom).toISOString()).replace(/, \d{4}$/, ''),
+    chartPosted: date(t.postedAt).replace(/, \d{4}$/, ''),
     chartTo: date(new Date(Math.max(endMs, nowMs)).toISOString()).replace(/, \d{4}$/, ''),
     madeAt: stamp(new Date().toISOString()),
   };

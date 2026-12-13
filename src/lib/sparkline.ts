@@ -1,5 +1,7 @@
-// A small price chart as SVG geometry: the price line, the area under it and where the target and
-// the call's window sit. Pure: the caller passes the points, the time range and the box size.
+// A small price chart as SVG geometry: the price line, the area under it and the call drawn from the
+// price at posting to the target. History before posting fills the left two-thirds and the call the
+// right third, whatever their lengths, so a short call is never a sliver. Pure: the caller passes the
+// points, the time range and the box size.
 
 export interface SparkPoint {
   readonly t: number;
@@ -23,6 +25,9 @@ export interface Sparkline {
 
 const r = (n: number) => Math.round(n * 10) / 10;
 
+/** The share of the width the history before posting takes; the call takes the rest. */
+export const HISTORY_SHARE = 2 / 3;
+
 /** Null with fewer than two points in range: there is no line to draw. */
 export function sparkline(
   points: readonly SparkPoint[],
@@ -37,7 +42,13 @@ export function sparkline(
   const hi = Math.max(...values);
   // A tenth of the span as headroom, so neither the line nor the target touches an edge.
   const pad = (hi - lo || hi || 1) * 0.1;
-  const x = (t: number) => r(((t - range.from) / (range.to - range.from)) * box.width);
+  const split = box.width * HISTORY_SHARE;
+  const x = (t: number) =>
+    r(
+      t <= range.startMs
+        ? ((t - range.from) / (range.startMs - range.from || 1)) * split
+        : split + ((t - range.startMs) / (range.to - range.startMs || 1)) * (box.width - split)
+    );
   const y = (usd: number) => r(box.height - ((usd - (lo - pad)) / (hi - lo + 2 * pad)) * box.height);
 
   const line = shown.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${y(p.usd)}`).join(' ');

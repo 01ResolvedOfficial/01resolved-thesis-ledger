@@ -39,6 +39,8 @@ export interface SnapshotData {
   readonly chart: Sparkline | null;
   /** Where the chart starts: "Nov 29". */
   readonly chartFrom: string;
+  /** When the call was posted, where the chart's scale changes: "Dec 13". */
+  readonly chartPosted: string;
   /** Where it ends: the check date, or today once that has passed. */
   readonly chartTo: string;
   /** When the image was made: "Dec 13, 2026, 03:03 UTC". */
@@ -97,15 +99,17 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
   const c = THEMES[theme];
   const b = BADGE[data.status];
   const result = data.status === 'hit' ? TONE.positive : data.status === 'missed' ? TONE.negative : c.strong;
+  // Green for a call up, red for a call down, as the page draws it.
+  const callColor = data.chart && data.chart.targetY > data.chart.postedY ? TONE.negative : TONE.positive;
   const ch = data.chart;
   const stats: readonly (readonly [string, string, string?])[][] = [
     [
-      ['Price at posting', data.priceAtPost],
+      ['Price at Posting', data.priceAtPost],
       [data.nowLabel, data.now],
-      ['To target', data.fromTarget ?? '—'],
+      ['To Target', data.fromTarget ?? '—'],
     ],
     [
-      ['Past odds', data.pastOdds],
+      ['Past Odds', data.pastOdds],
       data.accuracy
         ? ['Accuracy', data.accuracy.share, data.accuracy.tone === 'neutral' ? undefined : TONE[data.accuracy.tone]]
         : ['Accuracy', 'New caller', TONE.positive],
@@ -270,42 +274,74 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             <div style={{ ...col, gap: 12, padding: 24 }}>
               {ch ? (
                 // The page chart in small: the call's window shaded, the target dashed.
-                // biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the card around it
-                <svg width={CHART.width} height={CHART.height} viewBox={`0 0 ${CHART.width} ${CHART.height}`}>
-                  <defs>
-                    <linearGradient id='fade' x1='0' y1='0' x2='0' y2='1'>
-                      <stop offset='0%' stopColor={BRAND} stopOpacity={0.25} />
-                      <stop offset='100%' stopColor={BRAND} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <rect
-                    x={ch.startX}
-                    y={0}
-                    width={Math.max(ch.endX - ch.startX, 2)}
-                    height={CHART.height}
-                    fill={BRAND}
-                    fillOpacity={0.08}
-                  />
-                  <path d={ch.area} fill='url(#fade)' />
-                  <path d={ch.line} fill='none' stroke={BRAND} strokeWidth={2} strokeLinejoin='round' />
-                  <line
-                    x1={0}
-                    y1={ch.targetY}
-                    x2={CHART.width}
-                    y2={ch.targetY}
-                    stroke={TONE.positive}
-                    strokeWidth={1.5}
-                    strokeDasharray='5 4'
-                  />
-                  <circle cx={ch.lastX} cy={ch.lastY} r={4} fill={BRAND} />
-                </svg>
+                <div style={{ display: 'flex', position: 'relative', width: CHART.width, height: CHART.height }}>
+                  {/* biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the card around it */}
+                  <svg width={CHART.width} height={CHART.height} viewBox={`0 0 ${CHART.width} ${CHART.height}`}>
+                    <defs>
+                      <linearGradient id='fade' x1='0' y1='0' x2='0' y2='1'>
+                        <stop offset='0%' stopColor={BRAND} stopOpacity={0.25} />
+                        <stop offset='100%' stopColor={BRAND} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <rect
+                      x={ch.startX}
+                      y={0}
+                      width={Math.max(ch.endX - ch.startX, 2)}
+                      height={CHART.height}
+                      fill={BRAND}
+                      fillOpacity={0.08}
+                    />
+                    <path d={ch.area} fill='url(#fade)' />
+                    <path d={ch.line} fill='none' stroke={BRAND} strokeWidth={2} strokeLinejoin='round' />
+                    {/* The call, as the page draws it: from the price at posting to the target on the check date. */}
+                    <line
+                      x1={ch.postedX}
+                      y1={ch.postedY}
+                      x2={ch.endX}
+                      y2={ch.targetY}
+                      stroke={callColor}
+                      strokeWidth={2}
+                      strokeDasharray='5 4'
+                    />
+                    <circle cx={ch.endX - 5} cy={ch.targetY} r={4} fill={c.card} stroke={callColor} strokeWidth={2} />
+                    <circle cx={ch.lastX} cy={ch.lastY} r={4} fill={BRAND} />
+                  </svg>
+                  <div
+                    style={{
+                      ...nowrap,
+                      display: 'flex',
+                      position: 'absolute',
+                      right: 0,
+                      top: ch.targetY > 34 ? ch.targetY - 34 : ch.targetY + 12,
+                      padding: '3px 8px',
+                      borderRadius: 4,
+                      backgroundColor: callColor,
+                      color: '#ffffff',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {`Target ${data.target}`}
+                  </div>
+                </div>
               ) : (
                 <span style={{ fontSize: 16, color: c.subtle }}>No price history</span>
               )}
               {ch && (
-                <div style={{ ...row, justifyContent: 'space-between', fontSize: 14, lineHeight: 1, color: c.subtle }}>
-                  <span>{data.chartFrom}</span>
-                  <span>{data.chartTo}</span>
+                <div
+                  style={{
+                    display: 'flex',
+                    position: 'relative',
+                    height: 14,
+                    fontSize: 14,
+                    lineHeight: 1,
+                    color: c.subtle,
+                  }}
+                >
+                  <span style={{ position: 'absolute', left: 0 }}>{data.chartFrom}</span>
+                  <span style={{ position: 'absolute', left: ch.startX - 23 }}>{data.chartPosted}</span>
+                  <span style={{ position: 'absolute', right: 0 }}>{data.chartTo}</span>
                 </div>
               )}
             </div>
