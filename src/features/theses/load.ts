@@ -2,12 +2,16 @@
 
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { dayStartMs } from '@/lib/days';
+import { progressToTarget, requiredMove } from '@/lib/calls';
+import { dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
 import { withScores } from '@/lib/ledger';
+import { replayWindows } from '@/lib/replay';
 import { marketData, projectData } from '@/lib/services';
-import type { Thesis } from '@/lib/theses';
+import { getThesis, hitRecords, type Thesis } from '@/lib/theses';
 import type { ChartData, ChartPoint } from './CallChart';
+import { conditionText, date, pct, share, stamp, target as targetText, usd } from './format';
+import type { SnapshotData } from './SnapshotImage';
 
 export const loadProject = cache(async (slug: string) => {
   const project = await projectData().project(slug);
@@ -45,4 +49,60 @@ export async function chartPoints(slug: string, mint: string, live: number | nul
   ];
   if (live !== null) points.push({ t: Date.now(), price: live });
   return { points: points.sort((a, b) => a.t - b.t), markets: nav.markets };
+}
+
+/** The project logo as a data URL, so the snapshot never fails on a slow or missing image. next/og draws PNG and JPEG only. */
+async function inlineImage(url: string | null): Promise<string | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    const type = res.headers.get('content-type') ?? '';
+    if (!res.ok || !/^image\/(png|jpeg)/.test(type)) return null;
+    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+/** What a thesis snapshot shows, or null when the thesis is not on this project. Only today's price is live. */
+export async function snapshotData(slug: string, id: string): Promise<SnapshotData | null> {
+  const found = await getThesis(db(), id);
+  if (!found || found.projectSlug !== slug) return null;
+  const { project, spot } = await loadProject(slug);
+  const [[t], prices, records, imageUrl] = await Promise.all([
+    scored([found]),
+    marketData().dailyPrices(found.mint),
+    hitRecords(db(), [found.wallet]),
+    inlineImage(project.imageUrl),
+  ]);
+  if (!t) return null;
+
+  const goal = Number(t.targetUsd);
+  const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
+  const horizon = daysBetween(dayOf(Date.parse(t.postedAt)), t.checkDate);
+  const replay = replayWindows(prices, t.condition, goal / t.priceAtPost, horizon);
+  const record = records.get(t.wallet);
+  return {
+    projectName: project.name,
+    symbol: t.symbol,
+    imageUrl,
+    title: t.title,
+    status: t.result ? t.result.result : 'open',
+    handle: t.handle,
+    hitRate:
+      record && record.checked > 0
+        ? { share: share(record.hits / record.checked), detail: `${record.hits} of ${record.checked}` }
+        : null,
+    call: `${t.symbol} ${conditionText(t.condition)}`,
+    target: targetText(t.targetUsd),
+    ends: date(t.checkDate),
+    posted: date(t.postedAt),
+    priceAtPost: usd(t.priceAtPost),
+    nowLabel: t.result ? 'Scored at' : 'Today',
+    now: now === null ? '—' : usd(now),
+    fromTarget: t.result || now === null ? null : pct(requiredMove(now, goal), true),
+    progress: now === null ? 0 : progressToTarget(t.priceAtPost, now, goal),
+    pastOdds: replay.windows === 0 ? '—' : share(replay.hits / replay.windows),
+    madeAt: stamp(new Date().toISOString()),
+  };
 }

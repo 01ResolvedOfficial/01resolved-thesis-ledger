@@ -94,3 +94,7 @@ export function score(condition: Condition, targetUsd: number, priceAtCheck: num
 
 /** Move from `fromUsd` to the target, as a fraction: 0.287 is +28.7%. */
 export const requiredMove = (fromUsd: number, targetUsd: number): number => targetUsd / fromUsd - 1;
+
+/** How far the price has moved from posting toward the target, 0 to 1. Moves the wrong way count as 0. */
+export const progressToTarget = (postedUsd: number, nowUsd: number, targetUsd: number): number =>
+  targetUsd === postedUsd ? 1 : Math.min(1, Math.max(0, (nowUsd - postedUsd) / (targetUsd - postedUsd)));

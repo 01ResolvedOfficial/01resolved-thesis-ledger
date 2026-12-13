@@ -1,4 +1,5 @@
 import { Clock, Coins, Fingerprint, History, Receipt, Target, Wallet } from 'lucide-react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
 import {
@@ -16,6 +17,7 @@ import {
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
 import { SignedMessage } from '@/features/theses/SignedMessage';
+import { Snapshot } from '@/features/theses/Snapshot';
 import { ThesisText } from '@/features/theses/ThesisText';
 import {
   BackLink,
@@ -35,7 +37,7 @@ import {
   Tr,
   toneText,
 } from '@/features/theses/ui';
-import { requiredMove, sha256Hex } from '@/lib/calls';
+import { progressToTarget, requiredMove, sha256Hex } from '@/lib/calls';
 import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
 import { pnlAt } from '@/lib/pnl';
@@ -48,6 +50,25 @@ const TEXT = 'font-open-sauce-one leading-normal';
 
 // A posted thesis is a signed record, frozen at posting. Only today's price is live: it moves
 // the chart, the progress bar and Needs until the check date.
+/** The link preview is the thesis snapshot, as 01resolved.com previews a proposal with its own. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+}): Promise<Metadata> {
+  const { slug, id } = await params;
+  const t = await getThesis(db(), id);
+  if (!t || t.projectSlug !== slug) return {};
+  const image = { url: `/${slug}/theses/api/snapshot/${id}?theme=dark`, width: 1200, height: 630, alt: t.title };
+  const description = `${t.symbol} ${conditionText(t.condition)} ${targetText(t.targetUsd)} by ${date(t.checkDate)}. A wallet-signed call on 01Resolved.`;
+  return {
+    title: `${t.title} | Theses | 01Resolved`,
+    description,
+    openGraph: { title: t.title, description, images: [image] },
+    twitter: { card: 'summary_large_image', title: t.title, description, images: [image] },
+  };
+}
+
 export default async function ThesisPage({
   params,
   searchParams,
@@ -85,7 +106,7 @@ export default async function ThesisPage({
 
   // Where the price stands between posting and target: today's while open, the scored one after.
   const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
-  const progress = now === null ? 0 : Math.min(1, Math.max(0, (now - t.priceAtPost) / (target - t.priceAtPost)));
+  const progress = now === null ? 0 : progressToTarget(t.priceAtPost, now, target);
   const tone = t.result ? (t.result.result === 'hit' ? 'positive' : 'negative') : 'pending';
   const verdict = t.result ? (t.result.result === 'hit' ? 'Hit' : 'Missed') : 'Open';
 
@@ -116,6 +137,12 @@ export default async function ThesisPage({
           <span className='text-general-muted-foreground'>
             {t.result ? 'Ended' : 'Ends'}{' '}
             <span className='font-medium text-general-foreground'>{date(t.checkDate)}, 00:00 UTC</span>
+          </span>
+          <span className='ml-auto'>
+            <Snapshot
+              imagePath={`/${slug}/theses/api/snapshot/${t.id}`}
+              shareText={`${t.title}: ${t.symbol} ${conditionText(t.condition)} ${targetText(t.targetUsd)} by ${date(t.checkDate)}`}
+            />
           </span>
         </div>
         {t.proposal && (

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, requiredMove, score } from '@/lib/calls';
+import {
+  canonicalMessage,
+  isDue,
+  latestCheckDate,
+  normalizeUsd,
+  progressToTarget,
+  requiredMove,
+  score,
+} from '@/lib/calls';
 import { addDays, dayStartMs, daysBetween } from '@/lib/days';
 import { call } from './fixtures';
 
@@ -85,5 +93,17 @@ describe('UTC days', () => {
     expect(() => dayStartMs('2027-2-1')).toThrow();
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(daysBetween('2026-12-09', '2027-02-28')).toBe(81);
+  });
+});
+
+describe('progressToTarget', () => {
+  it('runs from posting to the target, for calls up and down', () => {
+    expect(progressToTarget(0.2, 0.25, 0.3)).toBeCloseTo(0.5, 6);
+    expect(progressToTarget(0.3, 0.25, 0.2)).toBeCloseTo(0.5, 6);
+  });
+
+  it('holds at 0 when the price moves the wrong way and at 1 past the target', () => {
+    expect(progressToTarget(0.2, 0.15, 0.3)).toBe(0);
+    expect(progressToTarget(0.2, 0.4, 0.3)).toBe(1);
   });
 });
