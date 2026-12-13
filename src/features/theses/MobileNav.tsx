@@ -73,7 +73,7 @@ export function MobileNav({
           >
             <X className='size-4' />
           </button>
-          <div className='fixed inset-y-0 left-0 flex h-full w-3/4 flex-col bg-[#0A0A0A] shadow-lg sm:max-w-sm'>
+          <div className='fixed inset-y-0 left-0 flex h-full w-3/4 flex-col overflow-y-auto bg-[#0A0A0A] shadow-lg sm:max-w-sm'>
             <div className='flex items-center p-4'>
               <a href={homeHref} className='inline-flex items-center gap-2 text-white' aria-label='01Resolved'>
                 <Mark className='h-4 w-2 overflow-visible' />
