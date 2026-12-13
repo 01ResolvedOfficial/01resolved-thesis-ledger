@@ -4,6 +4,14 @@
 import type pg from 'pg';
 import type { Condition, Result, SignedCall } from '@/lib/calls';
 import type { FigureSnapshot } from '@/lib/figures';
+import type { ImageMime } from '@/lib/images';
+
+/** An image a thesis cites, checked and hashed by the server. */
+export interface StoredImage {
+  readonly hash: string;
+  readonly mime: ImageMime;
+  readonly bytes: Uint8Array;
+}
 
 export interface Thesis extends SignedCall {
   readonly id: string;
@@ -94,7 +102,7 @@ export async function walletOf(pool: pg.Pool, handle: string): Promise<string | 
 }
 
 /** Inserts the author on first post. A wallet keeps the first handle it signed; a handle belongs to one wallet. */
-export async function insertThesis(pool: pg.Pool, t: NewThesis): Promise<string> {
+export async function insertThesis(pool: pg.Pool, t: NewThesis, images: readonly StoredImage[] = []): Promise<string> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -137,6 +145,14 @@ export async function insertThesis(pool: pg.Pool, t: NewThesis): Promise<string>
         t.figures === null ? null : JSON.stringify(t.figures),
       ]
     );
+    for (const img of images) {
+      // The same image cited again is the same row: content-addressed, never replaced.
+      await client.query('INSERT INTO images (hash, mime, bytes) VALUES ($1, $2, $3) ON CONFLICT (hash) DO NOTHING', [
+        img.hash,
+        img.mime,
+        Buffer.from(img.bytes),
+      ]);
+    }
     await client.query('COMMIT');
     const id = rows[0]?.id;
     if (!id) throw new Error('insert returned no id');
@@ -153,6 +169,14 @@ export async function listTheses(pool: pg.Pool, by: { projectSlug: string } | { 
   const [column, value] = 'projectSlug' in by ? ['t.project_slug', by.projectSlug] : ['t.wallet', by.wallet];
   const { rows } = await pool.query<Row>(`${SELECT} WHERE ${column} = $1 ORDER BY t.posted_at DESC`, [value]);
   return rows.map(toThesis);
+}
+
+export async function getImage(pool: pg.Pool, hash: string): Promise<{ mime: string; bytes: Buffer } | null> {
+  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+  const { rows } = await pool.query<{ mime: string; bytes: Buffer }>('SELECT mime, bytes FROM images WHERE hash = $1', [
+    hash,
+  ]);
+  return rows[0] ?? null;
 }
 
 export async function getThesis(pool: pg.Pool, id: string): Promise<Thesis | null> {

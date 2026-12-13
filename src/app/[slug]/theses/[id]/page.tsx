@@ -132,6 +132,7 @@ export default async function ThesisPage({
             <CardLabel>Why</CardLabel>
             <ThesisText
               body={t.body}
+              imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
               vars={Object.fromEntries(
                 (t.figures?.values ?? []).map((f) => [
                   f.id,

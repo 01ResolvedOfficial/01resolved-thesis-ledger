@@ -31,6 +31,10 @@ export interface MarketMark {
   /** As the API gives it: approved, rejected, failed, pending… */
   readonly status: string;
   readonly url: string | null;
+  /** How far the pass side finished from the threshold, in percent; negative when it failed. */
+  readonly passByPct: number | null;
+  /** The threshold the pass price had to beat, in percent. */
+  readonly thresholdPct: number | null;
 }
 
 /** NAV/AS history, its forecast at the current monthly allowance, and the project's decision markets. */
@@ -72,6 +76,11 @@ export interface Figure {
   readonly group: string;
   readonly format: FigureFormat;
   readonly value: number | string;
+  /**
+   * Figures that are one choice from a list, such as revenue for one month or one proposal's result,
+   * share a family: the panel shows one row per family and a picker of its options, newest first.
+   */
+  readonly family?: { readonly key: string; readonly label: string; readonly option: string };
 }
 
 export interface ProjectDataAdapter {

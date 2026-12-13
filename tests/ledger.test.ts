@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MarketDataAdapter } from '@/adapters/market-data';
 import type { Figure, ProjectDataAdapter } from '@/adapters/project-data';
 import { canonicalMessage, type SignedCall } from '@/lib/calls';
+import { sha256HexBytes } from '@/lib/images';
 import { PublishError, publish, withScores } from '@/lib/ledger';
-import { getThesis, insertResult, listTheses } from '@/lib/theses';
+import { getImage, getThesis, insertResult, listTheses } from '@/lib/theses';
+import { imageRef } from '@/lib/thesis-text';
 import { migrate } from '../scripts/migrate';
 import { call, wallet } from './fixtures';
 
@@ -120,6 +122,20 @@ describe.skipIf(!url)('ledger on Postgres', () => {
     );
     expect((await getThesis(pool, id))?.figures).toEqual({ at: new Date(NOW).toISOString(), values: figuresNow });
     expect(await status(publish(await signed({ handle: 'figs2', body: 'Revenue {{made_up}}' }), deps))).toBe(400);
+  });
+
+  it('stores the images a body cites, checked by their bytes, and refuses anything else', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const hash = await sha256HexBytes(png);
+    const b64 = Buffer.from(png).toString('base64');
+    const body = `See the chart.\n${imageRef(hash)}`;
+    expect(await status(publish({ ...(await signed({ handle: 'img', body })), images: [b64] }, deps))).toBe(200);
+    expect((await getImage(pool, hash))?.mime).toBe('image/png');
+    // Cited but not uploaded.
+    expect(await status(publish(await signed({ handle: 'img2', body }), deps))).toBe(400);
+    // Not an image at all.
+    const svg = Buffer.from('<svg/>').toString('base64');
+    expect(await status(publish({ ...(await signed({ handle: 'img3', body })), images: [svg] }, deps))).toBe(400);
   });
 
   it('rejects a signature over different terms than submitted', async () => {

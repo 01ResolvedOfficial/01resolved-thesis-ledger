@@ -3,6 +3,7 @@
 //
 //   **bold**   *italic*   [text](https://…)   lines starting "- " form a list
 //   {{nav_as}} a variable, frozen by the server at publish time
+//   ![alt](img:<sha256>) on a line of its own: an image, named by the SHA-256 of its bytes
 
 export type Inline =
   | { readonly kind: 'text'; readonly text: string }
@@ -13,7 +14,18 @@ export type Inline =
 
 export type Block =
   | { readonly kind: 'p'; readonly inline: readonly Inline[] }
-  | { readonly kind: 'list'; readonly items: readonly (readonly Inline[])[] };
+  | { readonly kind: 'list'; readonly items: readonly (readonly Inline[])[] }
+  | { readonly kind: 'img'; readonly alt: string; readonly hash: string };
+
+const IMAGE_LINE = /^\s*!\[([^\]\n]{0,120})\]\(img:([0-9a-f]{64})\)\s*$/;
+const IMAGE = /!\[[^\]\n]{0,120}\]\(img:([0-9a-f]{64})\)/g;
+
+/** Hashes of the images a body shows, in order, without repeats. */
+export function imageHashes(body: string): readonly string[] {
+  return [...new Set([...body.matchAll(IMAGE)].map((m) => m[1] ?? ''))];
+}
+
+export const imageRef = (hash: string, alt = 'Image'): string => `![${alt}](img:${hash})`;
 
 const TOKEN = /\{\{([a-z0-9_]+)\}\}/g;
 
@@ -66,8 +78,12 @@ export function parseThesis(body: string): readonly Block[] {
       items = [];
     };
     for (const line of lines) {
+      const img = IMAGE_LINE.exec(line);
       const item = /^\s*[-•]\s+(.*)$/.exec(line);
-      if (item) {
+      if (img) {
+        flush();
+        blocks.push({ kind: 'img', alt: img[1] ?? '', hash: img[2] ?? '' });
+      } else if (item) {
         if (para.length) flush();
         items.push(item[1] ?? '');
       } else if (line.trim()) {

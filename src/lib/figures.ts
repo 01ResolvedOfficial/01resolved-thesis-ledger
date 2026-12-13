@@ -25,13 +25,15 @@ export function periodLabel(start: string, interval: Interval): string {
   return `${MONTHS[month] ?? ''} ${y}`;
 }
 
-const STEP: Record<Interval, number> = { month: 1, quarter: 3, year: 12 };
-
-/** "2026-12-12" -> "Dec 12". */
-export function dayLabel(day: string): string {
-  const [, m, d] = day.split('-').map(Number);
-  return `${MONTHS[(m ?? 1) - 1] ?? ''} ${d}`;
+/** Part of a figure id for a period: "2026-07-01" -> "2026_07" (month), "2026_q3" (quarter), "2026" (year). */
+export function periodId(start: string, interval: Interval): string {
+  const [y, m] = start.split('-');
+  if (interval === 'year') return `${y}`;
+  if (interval === 'quarter') return `${y}_q${Math.floor((Number(m) - 1) / 3) + 1}`;
+  return `${y}_${m}`;
 }
+
+const STEP: Record<Interval, number> = { month: 1, quarter: 3, year: 12 };
 
 const GROUPS = ['Market', 'Treasury', 'Financials', 'Operations', 'Supply', 'Holders', 'Governance', 'ICO'];
 
@@ -48,14 +50,36 @@ export function periodEnd(start: string, interval: Interval): string {
   return `${Math.floor(months / 12)}-${String((months % 12) + 1).padStart(2, '0')}-01`;
 }
 
-/** The latest period that ended on or before `today`: the current, partial one is skipped. */
-export function lastComplete<T extends { readonly period: string }>(
-  rows: readonly T[],
-  interval: Interval,
+/** How a Growth Feed metric adds up: flow sums, stock keeps the last value, interval_unique averages. */
+export type Semantics = 'flow' | 'stock' | 'interval_unique';
+
+const daysIn = (month: string): number => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y ?? 0, m ?? 1, 0)).getUTCDate();
+};
+
+/**
+ * Daily observations rolled up into complete calendar months, oldest first. The month `today` falls in
+ * is skipped, and so is a flow month with a missing day, since its sum would be too low.
+ */
+export function monthly(
+  observations: readonly { readonly date: string; readonly value: number }[],
+  semantics: Semantics,
   today: string
-): T | null {
-  const done = rows.filter((r) => periodEnd(r.period.slice(0, 10), interval) <= today);
-  return done.reduce<T | null>((best, r) => (best === null || r.period > best.period ? r : best), null);
+): { readonly month: string; readonly value: number }[] {
+  const byMonth = new Map<string, { date: string; value: number }[]>();
+  for (const o of [...observations].sort((a, b) => a.date.localeCompare(b.date))) {
+    const month = o.date.slice(0, 7);
+    if (month >= today.slice(0, 7)) continue;
+    byMonth.set(month, [...(byMonth.get(month) ?? []), o]);
+  }
+  return [...byMonth].flatMap(([month, days]) => {
+    const values = days.map((d) => d.value);
+    if (semantics === 'stock') return [{ month, value: values[values.length - 1] ?? 0 }];
+    const total = values.reduce((a, v) => a + v, 0);
+    if (semantics === 'interval_unique') return [{ month, value: total / values.length }];
+    return days.length === daysIn(month) ? [{ month, value: total }] : [];
+  });
 }
 
 /** The figures a body cites, or the ids that are not available right now. */

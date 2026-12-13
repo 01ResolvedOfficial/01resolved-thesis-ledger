@@ -21,6 +21,7 @@ import {
 import { addDays, dayStartMs, daysBetween } from '@/lib/days';
 import { type Position, pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
+import { imageHashes } from '@/lib/thesis-text';
 import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartData } from './CallChart';
 import { DatePicker } from './DatePicker';
@@ -109,6 +110,8 @@ export function WriteThesis({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
+  // Attached images by SHA-256, as data URLs, until they are uploaded with the thesis.
+  const [images, setImages] = useState<Readonly<Record<string, string>>>({});
 
   // The draft survives leaving the page (Replay, Hit rate) and reloads, for this tab only.
   const draftKey = `thesis-draft:${project.slug}`;
@@ -132,6 +135,16 @@ export function WriteThesis({
         setTitle(text('title') ?? '');
         setBody(text('body') ?? '');
       }
+      const saved: unknown = JSON.parse(sessionStorage.getItem(`${draftKey}:images`) ?? 'null');
+      if (saved && typeof saved === 'object') {
+        setImages(
+          Object.fromEntries(
+            Object.entries(saved).filter(
+              (e): e is [string, string] => /^[0-9a-f]{64}$/.test(e[0]) && typeof e[1] === 'string'
+            )
+          )
+        );
+      }
     } catch {
       // A broken draft is dropped, never shown half-read.
     }
@@ -144,6 +157,16 @@ export function WriteThesis({
       JSON.stringify({ proposalKey, condition, target, checkDate, dateSet, title, body })
     );
   }, [restored, draftKey, proposalKey, condition, target, checkDate, dateSet, title, body]);
+  useEffect(() => {
+    if (!restored) return;
+    // Only the images the text still shows. Too big for the tab's storage: they stay in memory only.
+    const kept = Object.fromEntries(imageHashes(body).flatMap((h) => (images[h] ? [[h, images[h]]] : [])));
+    try {
+      sessionStorage.setItem(`${draftKey}:images`, JSON.stringify(kept));
+    } catch {
+      sessionStorage.removeItem(`${draftKey}:images`);
+    }
+  }, [restored, draftKey, images, body]);
   const [figures, setFigures] = useState<readonly VariableOption[]>([]);
 
   useEffect(() => {
@@ -155,7 +178,14 @@ export function WriteThesis({
         setFigures(
           fs.map((f) => {
             const value = figure(f);
-            return { id: f.id, label: f.label, group: f.group, value, note: `${f.label} now: ${value}` };
+            return {
+              id: f.id,
+              label: f.label,
+              group: f.group,
+              family: f.family,
+              value,
+              note: `${f.label} now: ${value}`,
+            };
           })
         );
       })
@@ -215,6 +245,12 @@ export function WriteThesis({
     setBusy(true);
     setError(null);
     try {
+      // Base64 bytes of each image the text shows, checked before the wallet is asked to sign.
+      const uploads = imageHashes(body).map((h) => {
+        const url = images[h];
+        if (!url) throw new Error('An image in your thesis is no longer attached. Remove it and attach it again.');
+        return url.slice(url.indexOf(',') + 1);
+      });
       const call: SignedCall = {
         projectSlug: project.slug,
         symbol: project.symbol,
@@ -245,11 +281,13 @@ export function WriteThesis({
           wallet: call.wallet,
           postedAt: call.postedAt,
           signature: bs58.encode(signature),
+          images: uploads,
         }),
       });
       const json = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !json.id) throw new Error(json.error ?? 'Publishing failed');
       sessionStorage.removeItem(draftKey);
+      sessionStorage.removeItem(`${draftKey}:images`);
       router.push(`/${project.slug}/theses/${json.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signing was cancelled');
@@ -473,7 +511,14 @@ export function WriteThesis({
               </div>
             </Field>
             {drafting && (
-              <ThesisEditor value={body} onChange={setBody} variables={figures} onClose={() => setDrafting(false)} />
+              <ThesisEditor
+                value={body}
+                onChange={setBody}
+                variables={figures}
+                images={images}
+                onImage={(hash, url) => setImages((m) => ({ ...m, [hash]: url }))}
+                onClose={() => setDrafting(false)}
+              />
             )}
           </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseInline, parseThesis, variableIds } from '@/lib/thesis-text';
+import { imageHashes, imageRef, parseInline, parseThesis, variableIds } from '@/lib/thesis-text';
 
 describe('variableIds', () => {
   it('lists each token once, in order', () => {
@@ -7,6 +7,20 @@ describe('variableIds', () => {
   });
   it('ignores malformed tokens', () => {
     expect(variableIds('{{Nav}} {nav_as} {{ price }}')).toEqual([]);
+  });
+});
+
+describe('images', () => {
+  const h = 'a'.repeat(64);
+  it('reads an image on its own line as a block, between paragraphs', () => {
+    expect(parseThesis(`Before\n${imageRef(h, 'Chart')}\nAfter`)).toEqual([
+      { kind: 'p', inline: [{ kind: 'text', text: 'Before' }] },
+      { kind: 'img', alt: 'Chart', hash: h },
+      { kind: 'p', inline: [{ kind: 'text', text: 'After' }] },
+    ]);
+  });
+  it('lists image hashes once each and ignores malformed ones', () => {
+    expect(imageHashes(`${imageRef(h)} ${imageRef(h)} ![x](img:abc) ![x](https://e.com/a.png)`)).toEqual([h]);
   });
 });
 

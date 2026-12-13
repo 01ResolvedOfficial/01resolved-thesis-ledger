@@ -59,10 +59,13 @@ function inline(nodes: readonly Inline[], vars: Readonly<Record<string, ShownVar
 export function ThesisText({
   body,
   vars,
+  imageSrc,
   className,
 }: {
   body: string;
   vars: Readonly<Record<string, ShownVariable>>;
+  /** Where an image with this SHA-256 is served from, or null if it is not available. */
+  imageSrc: (hash: string) => string | null;
   className?: string;
 }) {
   return (
@@ -73,6 +76,9 @@ export function ThesisText({
           <p key={i} className='whitespace-pre-wrap'>
             {inline(b.inline, vars)}
           </p>
+        ) : b.kind === 'img' ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: as above
+          <ThesisImage key={i} src={imageSrc(b.hash)} alt={b.alt} />
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: as above
           <ul key={i} className='flex list-disc flex-col gap-1 pl-5'>
@@ -84,5 +90,20 @@ export function ThesisText({
         )
       )}
     </div>
+  );
+}
+
+function ThesisImage({ src, alt }: { src: string | null; alt: string }) {
+  if (!src) {
+    return <p className='text-general-muted-foreground text-xs'>Image not available.</p>;
+  }
+  return (
+    // biome-ignore lint/performance/noImgElement: user images of unknown size, served from our own route
+    <img
+      src={src}
+      alt={alt}
+      loading='lazy'
+      className='max-h-[32rem] w-auto max-w-full self-start rounded-md border border-general-border'
+    />
   );
 }

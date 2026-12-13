@@ -73,7 +73,7 @@ const FIGURE_FORMAT: Record<Exclude<FigureFormat, 'text' | 'date'>, (n: number) 
   signed_pct: (n) => pct(n / 100, true),
   count: (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 }),
   tokens: amount,
-  months: (n) => `${fixed(n, 1)} mo`,
+  months: (n) => `${Math.round(n)} mo`,
   ratio: (n) => `${fixed(n, 1)}×`,
 };
 

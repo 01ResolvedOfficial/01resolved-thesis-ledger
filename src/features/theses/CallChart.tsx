@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, CircleCheck, CircleHelp, CircleX, X } from 'lucide-react';
 // 01Resolved's price and NAV/AS chart, with the call drawn on it: the target as a
 // dashed level, and the span from posting (or today) to the check date shaded.
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -21,7 +21,7 @@ import type { MarketMark } from '@/adapters/project-data';
 import { requiredMove } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
 import { date, pct, usd } from './format';
-import { cn } from './ui';
+import { buttonClass, cn } from './ui';
 
 export interface ChartPoint {
   readonly t: number;
@@ -44,10 +44,17 @@ interface Layers {
   readonly markets: boolean;
 }
 
-const LAYERS: Layers = { nav: true, forecast: false, premDisc: false, markets: false };
+// As on 01resolved.com, except Decision Markets, which start hidden here.
+const LAYERS: Layers = { nav: true, forecast: false, premDisc: true, markets: false };
+
+const marketOutcome = (status: string): 'passed' | 'failed' | 'open' =>
+  /approved|passed/i.test(status) ? 'passed' : /rejected|failed/i.test(status) ? 'failed' : 'open';
 
 const marketColor = (status: string): string =>
-  /approved|passed/i.test(status) ? C.premium : /rejected|failed/i.test(status) ? C.discount : C.muted;
+  ({ passed: C.premium, failed: C.discount, open: C.muted })[marketOutcome(status)];
+
+/** 11.1148 -> "+11.11%", 3 -> "+3%". */
+const signedPct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Number(Math.abs(n).toFixed(2))}%`;
 
 const DAY_MS = 86_400_000;
 const RANGES = [
@@ -135,11 +142,33 @@ export function toRows(raw: readonly ChartPoint[]): Row[] {
   });
 }
 
-const Pill = ({ value, color, label, top }: { value: number; color: string; label: string; top: number }) => (
+const Pill = ({
+  value,
+  color,
+  label,
+  top,
+  dashed = false,
+}: {
+  value: number;
+  color: string;
+  label: string;
+  top: number;
+  /** A projected value: outlined and dashed, as on 01resolved.com. */
+  dashed?: boolean;
+}) => (
   <div
-    className='absolute right-0 flex h-[18px] min-w-[30px] items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 font-medium font-open-sauce-one text-[0.688rem] text-general-primary-foreground'
+    className={cn(
+      'absolute right-0 flex h-[18px] min-w-[30px] items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 font-medium font-open-sauce-one text-[0.688rem]',
+      dashed ? 'border-dashed bg-general-background' : 'text-general-primary-foreground'
+    )}
     title={label}
-    style={{ top, transform: 'translateY(-50%)', backgroundColor: color, borderColor: color }}
+    style={{
+      top,
+      transform: 'translateY(-50%)',
+      backgroundColor: dashed ? undefined : color,
+      borderColor: color,
+      color: dashed ? color : undefined,
+    }}
   >
     <span className='sr-only'>{label}: </span>
     {usd(value)}
@@ -284,8 +313,11 @@ export function CallChart({
   const [picked, setPicked] = useState<Window | null>(null);
   const days = RANGES.find((r) => r.key === range)?.days ?? null;
   const first = points[0]?.t ?? startMs;
-  // While writing, leave three months ahead so there is room to pick a check date.
-  const end = Math.max(checkMs ?? 0, todayMs + (pick ? 92 * DAY_MS : 0)) + DAY_MS;
+  const forecastPoints = points.filter((p) => p.projNav !== undefined);
+  const forecastEnd = forecastPoints[forecastPoints.length - 1]?.t ?? 0;
+  // While writing, leave three months ahead so there is room to pick a check date. The forecast,
+  // when shown, stretches the chart to its last month, as on 01resolved.com.
+  const end = Math.max(checkMs ?? 0, todayMs + (pick ? 92 * DAY_MS : 0), layers.forecast ? forecastEnd : 0) + DAY_MS;
   const preset = { from: days === null ? first : Math.max(first, Math.min(startMs, todayMs) - days * DAY_MS), to: end };
   const win = picked && range === null ? moveWindow(picked, 0, 'pan', first, end, 0) : preset;
   const { from, to } = win;
@@ -294,14 +326,20 @@ export function CallChart({
   const hasNav = shown.some((p) => p.nav !== undefined);
   // The forecast starts from the last NAV/AS on record so the two lines join.
   const lastNavPoint = points.findLast((p) => p.nav !== undefined);
-  // Only a forecast the chart can reach: none on Replay, which ends before today.
-  const forecastPoints = points.filter((p) => p.projNav !== undefined && p.t <= end);
+  const lastPricePoint = points.findLast((p) => p.price !== undefined);
   const hasForecast = forecastPoints.length > 0 && lastNavPoint !== undefined;
+  // NAV/AS steps down each month as the allowance is spent; the price is held where it is now.
   const forecast =
     hasForecast && layers.forecast
       ? [
           { t: lastNavPoint.t, projNav: lastNavPoint.nav },
           ...forecastPoints.map((p) => ({ t: p.t, projNav: p.projNav })),
+          ...(lastPricePoint
+            ? [
+                { t: lastPricePoint.t, projPrice: lastPricePoint.price },
+                { t: forecastEnd, projPrice: lastPricePoint.price },
+              ]
+            : []),
         ]
       : [];
   const markets = (layers.markets ? chart.markets : [])
@@ -310,7 +348,7 @@ export function CallChart({
 
   const values = [
     ...shown.flatMap((p) => [p.price, layers.nav ? p.nav : undefined]),
-    ...forecast.filter((p) => p.t >= from && p.t <= to).map((p) => p.projNav),
+    ...forecast.filter((p) => p.t >= from && p.t <= to).map((p) => ('projNav' in p ? p.projNav : undefined)),
   ].filter((v): v is number => v !== undefined);
   const ticks = yTicks(Math.max(...values, targetUsd ?? 0, Number.EPSILON) * 1.05);
   const top = ticks[ticks.length - 1] ?? 1;
@@ -318,7 +356,9 @@ export function CallChart({
 
   const lastPrice = shown.findLast((p) => p.price !== undefined)?.price;
   const lastNavShown = shown.findLast((p) => p.nav !== undefined)?.nav;
-  const lastNav = layers.nav ? lastNavShown : undefined;
+  const lastForecast = forecastPoints[forecastPoints.length - 1]?.projNav;
+  // The NAV/AS pill shows the forecast's last step while the forecast is on.
+  const navPill = layers.forecast && lastForecast !== undefined ? lastForecast : layers.nav ? lastNavShown : undefined;
   const priceColor =
     lastPrice !== undefined && lastNavShown !== undefined
       ? lastPrice >= lastNavShown
@@ -448,11 +488,23 @@ export function CallChart({
                   <Line
                     dataKey='projNav'
                     name='Projected NAV/AS'
+                    type='stepAfter'
                     stroke={C.nav}
                     strokeWidth={1.5}
-                    strokeDasharray='6 4'
+                    strokeDasharray='4 4'
                     dot={false}
                     isAnimationActive={false}
+                  />
+                )}
+                {forecast.length > 0 && (
+                  <Line
+                    dataKey='projPrice'
+                    stroke={priceColor}
+                    strokeWidth={1.5}
+                    strokeDasharray='4 4'
+                    dot={false}
+                    isAnimationActive={false}
+                    tooltipType='none'
                   />
                 )}
                 {hasNav && layers.premDisc && (
@@ -546,33 +598,21 @@ export function CallChart({
           {drag && path && (
             <Handles drag={drag} path={path} from={from} to={to} top={top} plot={plot} color={pathColor} />
           )}
-          {markets.length > 0 && (
-            // Above the picker, so each marker can be hovered and opened.
-            <div className='pointer-events-none absolute z-20' style={{ top: TOP, height: plot, left: 48, right: 8 }}>
-              {markets.map((m) => {
-                const label = `${m.title} · ${m.status.charAt(0).toUpperCase()}${m.status.slice(1)} · ${date(m.at)}`;
-                return (
-                  <a
-                    key={`${m.at}${m.title}`}
-                    href={m.url ?? undefined}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    title={label}
-                    className='-translate-x-1/2 pointer-events-auto absolute top-1 size-2.5 rounded-full border border-general-background transition-transform hover:scale-150'
-                    style={{ left: `${((m.t - from) / (to - from)) * 100}%`, backgroundColor: marketColor(m.status) }}
-                  >
-                    <span className='sr-only'>{label}</span>
-                  </a>
-                );
-              })}
-            </div>
-          )}
+          {markets.length > 0 && <MarketMarks markets={markets} from={from} to={to} plot={plot} />}
         </div>
         <div className='relative z-10 shrink-0 font-open-sauce-one' style={{ width: 60 }}>
           {lastPrice !== undefined && (
             <Pill value={lastPrice} color={priceColor} label='Token Price' top={yOf(lastPrice)} />
           )}
-          {lastNav !== undefined && <Pill value={lastNav} color={C.nav} label='NAV/AS' top={yOf(lastNav)} />}
+          {navPill !== undefined && (
+            <Pill
+              value={navPill}
+              color={C.nav}
+              label={layers.forecast ? 'Projected NAV/AS' : 'NAV/AS'}
+              top={yOf(navPill)}
+              dashed={layers.forecast}
+            />
+          )}
           {targetUsd !== null && <Pill value={targetUsd} color={C.ink} label='Target price' top={yOf(targetUsd)} />}
         </div>
       </div>
@@ -580,7 +620,7 @@ export function CallChart({
       <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
         {hasNav && (
           <LegendItem
-            label='NAV/AS'
+            label='Historic NAV/AS'
             on={layers.nav}
             onToggle={flip('nav')}
             swatch={
@@ -637,8 +677,9 @@ export function CallChart({
             onToggle={flip('markets')}
             swatch={
               <span className={swatchFrame}>
-                <span className='size-2 shrink-0 rounded-full' style={{ backgroundColor: C.premium }} />
-                <span className='size-2 shrink-0 rounded-full' style={{ backgroundColor: C.discount }} />
+                <CircleCheck className='size-3' style={{ color: C.premium }} />
+                <CircleX className='size-3' style={{ color: C.discount }} />
+                <CircleHelp className='size-3 text-general-muted-foreground' />
               </span>
             }
           />
@@ -991,6 +1032,130 @@ function Handles({
     <div ref={ref} className='pointer-events-none absolute z-10' style={{ top: TOP, height: plot, left: 48, right: 8 }}>
       {handle('start')}
       {handle('end')}
+    </div>
+  );
+}
+
+type Mark = MarketMark & { readonly t: number };
+
+const OUTCOME_ICON = { passed: CircleCheck, failed: CircleX, open: CircleHelp } as const;
+
+/** Decision markets as 01resolved.com shows them: an outcome icon above the plot, and a card on hover. */
+function MarketMarks({
+  markets,
+  from,
+  to,
+  plot,
+}: {
+  markets: readonly Mark[];
+  from: number;
+  to: number;
+  plot: number;
+}) {
+  const [open, setOpen] = useState<Mark | null>(null);
+  // Leaving an icon closes its card after a moment, so the pointer can move onto the card.
+  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const show = (m: Mark | null) => {
+    clearTimeout(closing.current);
+    setOpen(m);
+  };
+  const hide = () => {
+    closing.current = setTimeout(() => setOpen(null), 200);
+  };
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+  const share = (t: number) => ((t - from) / (to - from)) * 100;
+
+  return (
+    // Above the picker and the handles, so each icon can be hovered and opened.
+    <div className='pointer-events-none absolute z-20' style={{ top: TOP, height: plot, left: 48, right: 8 }}>
+      {markets.map((m) => {
+        const I = OUTCOME_ICON[marketOutcome(m.status)];
+        return (
+          <button
+            key={`${m.at}${m.title}`}
+            type='button'
+            aria-label={`${m.title}, ${m.status}`}
+            onMouseEnter={() => show(m)}
+            onMouseLeave={hide}
+            onFocus={() => show(m)}
+            onBlur={hide}
+            onClick={() => show(m)}
+            className='-translate-x-1/2 -translate-y-1/2 pointer-events-auto absolute top-0 flex cursor-pointer rounded-full bg-general-background'
+            style={{ left: `${share(m.t)}%`, color: marketColor(m.status) }}
+          >
+            <I className='size-4' />
+          </button>
+        );
+      })}
+      {open && <MarketCard m={open} left={share(open.t)} onEnter={() => show(open)} onLeave={hide} />}
+    </div>
+  );
+}
+
+function MarketCard({
+  m,
+  left,
+  onEnter,
+  onLeave,
+}: {
+  m: Mark;
+  left: number;
+  onEnter: () => void;
+  onLeave: () => void;
+}) {
+  const outcome = marketOutcome(m.status);
+  const color = marketColor(m.status);
+  const Badge = outcome === 'passed' ? Check : outcome === 'failed' ? X : CircleHelp;
+  const marginLabel = outcome === 'passed' ? 'Passed by' : outcome === 'failed' ? 'Failed by' : 'Margin';
+  return (
+    <div
+      role='dialog'
+      aria-label={m.title}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      className='pointer-events-auto absolute top-4 z-30 flex w-72 flex-col gap-3 rounded-lg border border-general-border bg-general-background p-4 font-open-sauce-one shadow-lg'
+      style={{ left: `clamp(0px, calc(${left}% - 9rem), calc(100% - 18rem))` }}
+    >
+      <div className='flex items-center justify-between gap-3'>
+        <span
+          className='inline-flex items-center gap-1 rounded-md border border-general-border px-2 py-1 font-medium text-sm'
+          style={{ color }}
+        >
+          <Badge className='size-3.5' />
+          {m.status.charAt(0).toUpperCase()}
+          {m.status.slice(1)}
+        </span>
+        <span className='text-general-muted-foreground text-sm'>{axisDate.format(Date.parse(m.at))}</span>
+      </div>
+      <p className='font-medium text-base text-general-foreground leading-snug'>{m.title}</p>
+      <div className='flex flex-col gap-1.5 text-sm'>
+        {m.passByPct !== null && (
+          <div className='flex items-center justify-between gap-3'>
+            <span className='text-general-muted-foreground'>{marginLabel}</span>
+            <span style={{ color: m.passByPct >= 0 ? C.premium : C.discount }}>{signedPct(m.passByPct)}</span>
+          </div>
+        )}
+        {m.thresholdPct !== null && (
+          <div className='flex items-center justify-between gap-3'>
+            <span className='text-general-muted-foreground'>Pass Threshold</span>
+            <span className='text-general-foreground'>{signedPct(m.thresholdPct)}</span>
+          </div>
+        )}
+      </div>
+      {m.url && (
+        <a
+          href={m.url}
+          target='_blank'
+          rel='noopener noreferrer'
+          className={buttonClass('secondary', 'default', 'w-full')}
+        >
+          View Decision Market
+        </a>
+      )}
     </div>
   );
 }

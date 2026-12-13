@@ -11,7 +11,8 @@ import type {
   ProjectSummary,
   Proposal,
 } from '@/adapters/project-data';
-import { byGroup, dayLabel, type Interval, lastComplete, periodLabel } from '@/lib/figures';
+import { addDays } from '@/lib/days';
+import { byGroup, type Interval, monthly, periodEnd, periodId, periodLabel, type Semantics } from '@/lib/figures';
 
 type Envelope<T> = { data: T };
 type LaunchRow = {
@@ -50,20 +51,43 @@ type Runway = {
 };
 type Revenue = { period: string; revenue: string };
 type Expense = { period: string; expense: string };
-type Holders = { meta: { totalItems: number; holderView: { top5Percentage: string | null } | null } };
+type Holders = {
+  meta: { holderView: { eligibleHolders: number | null; top5Percentage: string | null } | null };
+};
 type ProposalStats = { total: number; succeeded: number; defeated: number };
 type IcoDetails = { icoPrice: string | number | null };
 type IcoRaise = { fundsAccepted: string | null; committedAmount: string | null; totalContributors: number | null };
 type Package = { locked: number | null; cliff: { date: string | null } | null };
 type Growth = {
-  metrics: { metricId: string; unit: string; semantics: string; latest: { date: string; value: string } | null }[];
+  metrics: {
+    metricId: string;
+    unit: string;
+    semantics: string;
+    observations: { date: string; value: string }[] | null;
+  }[];
 };
 type NavAsChart = {
   historical: { timestamp: string; navAs: string; premiumDiscountPct: string; treasuryValueUsd: string }[];
   projected: { timestamp: string; navAs: string }[] | null;
-  decisionMarkets: { closeAt: string; proposalTitle: string; status: string; proposalUrl: string | null }[] | null;
+  decisionMarkets:
+    | {
+        closeAt: string;
+        proposalTitle: string;
+        status: string;
+        proposalUrl: string | null;
+        passBy: string | null;
+        Threshold: string | null;
+      }[]
+    | null;
 };
-type ProposalRow = { publicKey: string; title: string; creationDate: string; result: string | null };
+
+type ProposalRow = {
+  publicKey: string;
+  title: string;
+  creationDate: string;
+  result: string | null;
+  status: string | null;
+};
 type IcoRow = { projectSlug: string; contribution: number; refunded: number; allocation: number };
 
 const MINUTE = 60_000;
@@ -129,6 +153,8 @@ export class ResolvedAdapter implements ProjectDataAdapter {
         title: m.proposalTitle,
         status: m.status,
         url: m.proposalUrl,
+        passByPct: num(m.passBy),
+        thresholdPct: num(m.Threshold),
       })),
     };
   }
@@ -141,7 +167,7 @@ export class ResolvedAdapter implements ProjectDataAdapter {
   async figures(slug: string, mint: string, today: string): Promise<readonly Figure[]> {
     const q = `slug=${encodeURIComponent(slug)}`;
     const ttl = 2 * MINUTE;
-    const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = addDays(today, -1);
     const settled = await Promise.allSettled([
       this.get<FullMetrics>(`/project-overview/market-metrics?${q}`, ttl).then(market),
       this.get<TreasuryOverview>(`/dao/treasury/overview?${q}`, ttl).then(treasury),
@@ -151,16 +177,19 @@ export class ResolvedAdapter implements ProjectDataAdapter {
         holders
       ),
       this.get<ProposalStats>(`/proposal/analytics?${q}`, ttl).then(proposalStats),
-      this.get<ProposalRow[]>(`/proposal?${q}&limit=20`, 5 * MINUTE).then(latestProposal),
+      this.get<ProposalRow[]>(`/proposal?${q}&limit=100`, 5 * MINUTE).then(proposalResults),
       this.get<IcoDetails>(`/project-overview/ico-details?${q}`, 60 * MINUTE).then(icoDetails),
       this.get<IcoRaise>(`/project-overview/ico-contributor?${q}`, 60 * MINUTE).then(icoRaise),
       this.get<Package>(`/project-overview/performance-package?${q}`, ttl).then(teamPackage),
-      this.get<Growth>(`/growth-feed?${q}&from=${yesterday}&to=${yesterday}`, 10 * MINUTE).then(growth),
+      // The longest range the feed allows, rolled up into calendar months.
+      this.get<Growth>(`/growth-feed?${q}&from=${addDays(yesterday, -365)}&to=${yesterday}`, 10 * MINUTE).then((g) =>
+        growth(g, today)
+      ),
     ]);
     return byGroup(settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])));
   }
 
-  /** Last complete month and quarter of revenue and expenses, totals, and net income. */
+  /** Revenue, expenses and net income for every complete month and quarter, and all-time totals. */
   private async periodFigures(q: string, today: string): Promise<Figure[]> {
     const [revM, revQ, expM, expQ, revTotal, expTotal] = await Promise.all([
       this.get<Revenue[]>(`/dao/revenues?${q}`, 10 * MINUTE),
@@ -170,30 +199,31 @@ export class ResolvedAdapter implements ProjectDataAdapter {
       this.get<{ totalRevenue: string | null }>(`/dao/total-revenue?${q}`, 10 * MINUTE),
       this.get<{ totalExpense: string | null }>(`/dao/total-expense?${q}`, 10 * MINUTE),
     ]);
-    const out: Figure[] = [];
-    const add = (id: string, label: string, value: number | null, format: Figure['format'] = 'usd') => {
-      if (value !== null) out.push({ id, label, group: 'Financials', format, value });
+    const rows = (interval: Interval, rev: Revenue[], exp: Expense[]) => {
+      const done = (period: string) => periodEnd(period.slice(0, 10), interval) <= today;
+      const r = rev.filter((x) => done(x.period)).map((x) => ({ period: x.period, value: num(x.revenue) }));
+      const e = exp.filter((x) => done(x.period)).map((x) => ({ period: x.period, value: num(x.expense) }));
+      // Net income only where both sides are on record for the period.
+      const n = r.flatMap((x) => {
+        const cost = e.find((y) => y.period === x.period)?.value;
+        return x.value !== null && cost !== undefined && cost !== null
+          ? [{ period: x.period, value: x.value - cost }]
+          : [];
+      });
+      return [
+        ...series('revenue', 'Revenue', interval, r, 'usd'),
+        ...series('expenses', 'Expenses', interval, e, 'usd'),
+        ...series('net_income', 'Net income', interval, n, 'signed_usd'),
+      ];
     };
-    const period = <T extends { period: string }>(rows: T[], interval: Interval, pick: (r: T) => string) => {
-      const r = lastComplete(rows, interval, today);
-      return r ? { label: periodLabel(r.period.slice(0, 10), interval), value: num(pick(r)), period: r.period } : null;
-    };
-    const rm = period(revM, 'month', (r) => r.revenue);
-    const rq = period(revQ, 'quarter', (r) => r.revenue);
-    const em = period(expM, 'month', (r) => r.expense);
-    const eq = period(expQ, 'quarter', (r) => r.expense);
-    if (rm) add('revenue_last_month', `Revenue, ${rm.label}`, rm.value);
-    if (rq) add('revenue_last_quarter', `Revenue, ${rq.label}`, rq.value);
-    if (em) add('expenses_last_month', `Expenses, ${em.label}`, em.value);
-    if (eq) add('expenses_last_quarter', `Expenses, ${eq.label}`, eq.value);
-    const eqSame = eq && expQ.find((r) => r.period === rq?.period);
-    if (rq && rq.value !== null && eqSame) {
-      const e = num(eqSame.expense);
-      if (e !== null) add('net_income_last_quarter', `Net income, ${rq.label}`, rq.value - e, 'signed_usd');
-    }
-    add('revenue_total', 'Revenue, all time', num(revTotal.totalRevenue));
-    add('expenses_total', 'Expenses, all time', num(expTotal.totalExpense));
-    return out;
+    return [
+      ...rows('month', revM, expM),
+      ...rows('quarter', revQ, expQ),
+      ...figures('Financials', [
+        ['revenue_total', 'Revenue (all time)', 'usd', revTotal.totalRevenue],
+        ['expenses_total', 'Expenses (all time)', 'usd', expTotal.totalExpense],
+      ]),
+    ];
   }
 
   /** For the one endpoint whose useful fields sit in `meta`. */
@@ -233,12 +263,12 @@ const figures = (
 const market = (m: FullMetrics): Figure[] =>
   figures('Market', [
     ['price', 'Price', 'usd_price', m.tokenPrice],
-    ['price_change_24h', 'Price change, 24h', 'signed_pct', m.priceChange24h?.pct],
-    ['price_change_7d', 'Price change, 7d', 'signed_pct', m.priceChange7d?.pct],
+    ['price_change_24h', 'Price (24h)', 'signed_pct', m.priceChange24h?.pct],
+    ['price_change_7d', 'Price (7d)', 'signed_pct', m.priceChange7d?.pct],
     ['market_cap', 'Market cap', 'usd', m.marketCap?.usd],
     ['fdv', 'FDV', 'usd', m.fdv?.usd],
     ['liquidity', 'Liquidity', 'usd', m.liquidity?.usd],
-    ['volume_24h', 'Volume, 24h', 'usd', m.volume24h?.usd],
+    ['volume_24h', 'Volume (24h)', 'usd', m.volume24h?.usd],
     ['ico_return', 'Return since ICO', 'signed_pct', m.icoReturn?.pct],
   ]).concat(
     figures('Supply', [
@@ -252,7 +282,7 @@ const treasury = (t: TreasuryOverview): Figure[] =>
   figures('Treasury', [
     ['nav', 'NAV', 'usd', t.nav],
     ['nav_as', 'NAV/AS', 'usd_price', t.navPerAdjustedShare],
-    ['prem_disc', 'Prem/Disc to NAV/AS', 'signed_pct', t.spotPremiumDiscountToNav],
+    ['prem_disc', 'Prem/Disc', 'signed_pct', t.spotPremiumDiscountToNav],
   ]).concat(
     figures('Financials', [
       ['monthly_allowance', 'Monthly allowance', 'usd', t.monthlyAllowance],
@@ -269,8 +299,9 @@ const runway = (r: Runway): Figure[] =>
 
 const holders = (h: Holders): Figure[] =>
   figures('Holders', [
-    ['holders', 'Holders', 'count', h.meta.totalItems],
-    ['top5_share', 'Top 5 holders, share of adjusted supply', 'pct', h.meta.holderView?.top5Percentage],
+    // Holders of the adjusted supply: protocol and DAO wallets left out, as 01Resolved counts them.
+    ['holders', 'Holders', 'count', h.meta.holderView?.eligibleHolders],
+    ['top5_share', 'Top 5 holders share', 'pct', h.meta.holderView?.top5Percentage],
   ]);
 
 const proposalStats = (p: ProposalStats): Figure[] =>
@@ -287,14 +318,35 @@ const RESULT: Record<string, string> = {
   passed: 'Passed',
 };
 
-const latestProposal = (rows: ProposalRow[]): Figure[] => {
-  const p = rows[0];
-  if (!p) return [];
-  return figures('Governance', [
-    ['latest_proposal', 'Latest proposal', 'text', p.title],
-    ['latest_proposal_result', 'Latest proposal result', 'text', p.result ? (RESULT[p.result] ?? p.result) : null],
-  ]);
-};
+/** One figure per proposal, newest first: its result, or its status while it has none. */
+const proposalResults = (rows: ProposalRow[]): Figure[] =>
+  rows.flatMap((p) => {
+    const raw = p.result || p.status;
+    if (!raw) return [];
+    return figures('Governance', [
+      [`proposal_${p.publicKey.toLowerCase().slice(0, 12)}`, p.title, 'text', RESULT[raw] ?? capitalize(raw)],
+    ]).map((f) => ({ ...f, family: { key: 'proposal', label: 'Proposal result', option: p.title } }));
+  });
+
+const capitalize = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+
+/** Figures for each complete period, newest first, one family per kind and interval. */
+const series = (
+  kind: string,
+  name: string,
+  interval: Interval,
+  rows: readonly { period: string; value: number | null }[],
+  format: Figure['format']
+): Figure[] =>
+  [...rows]
+    .sort((a, b) => b.period.localeCompare(a.period))
+    .flatMap((r) => {
+      const start = r.period.slice(0, 10);
+      const option = periodLabel(start, interval);
+      return figures('Financials', [
+        [`${kind}_${periodId(start, interval)}`, `${name}, ${option}`, format, r.value],
+      ]).map((f) => ({ ...f, family: { key: `${kind}_${interval}`, label: `${name} (${interval})`, option } }));
+    });
 
 const icoDetails = (d: IcoDetails): Figure[] => figures('ICO', [['ico_price', 'ICO price', 'usd_price', d.icoPrice]]);
 
@@ -315,11 +367,44 @@ const teamPackage = (p: Package): Figure[] =>
     ['team_cliff', 'Team unlock cliff', 'date', p.cliff?.date?.slice(0, 10)],
   ]);
 
-/** Growth Feed metrics differ by project; the label comes from the metric id, e.g. daily_active_users. */
-const growth = (g: Growth): Figure[] =>
+// The Growth Feed sends catalog ids only; these are the catalog's names for them.
+const METRIC_NAMES: Record<string, string> = {
+  new_users: 'New users',
+  app_downloads: 'App downloads',
+  total_users: 'Total users',
+  daily_active_users: 'Daily active users',
+  transactions: 'Transactions',
+  protocol_volume_usd: 'Protocol volume',
+  value_held_usd: 'Value held',
+  net_inflows_usd: 'Net inflows',
+  supplied_assets_usd: 'Supplied assets',
+  outstanding_borrows_usd: 'Outstanding borrows',
+  stablecoin_supply_usd: 'Stablecoin supply',
+  stablecoin_mint_volume_usd: 'Stablecoins minted',
+  stablecoin_redemption_volume_usd: 'Stablecoins redeemed',
+  yield_earned_usd: 'Yield earned',
+  staked_tokens_usd: 'Tokens staked',
+  unclaimed_rewards_usd: 'Unclaimed rewards',
+};
+
+const SEMANTICS: readonly Semantics[] = ['flow', 'stock', 'interval_unique'];
+
+/** Operating metrics by complete month: flows summed, stocks at month end, daily uniques averaged. */
+const growth = (g: Growth, today: string): Figure[] =>
   g.metrics.flatMap((m) => {
-    if (!m.latest) return [];
-    const name = m.metricId.replace(/_usd$/, '').replace(/_/g, ' ');
-    const label = `${name.charAt(0).toUpperCase()}${name.slice(1)}, ${dayLabel(m.latest.date)}`;
-    return figures('Operations', [[`op_${m.metricId}`, label, m.unit === 'USD' ? 'usd' : 'count', m.latest.value]]);
+    const semantics = SEMANTICS.find((s) => s === m.semantics);
+    if (!semantics) return [];
+    const base = METRIC_NAMES[m.metricId] ?? capitalize(m.metricId.replace(/_usd$/, '').replace(/_/g, ' '));
+    const name = semantics === 'interval_unique' ? `Avg. ${base.toLowerCase()}` : base;
+    const days = (m.observations ?? []).flatMap((o) => {
+      const value = num(o.value);
+      return value === null ? [] : [{ date: o.date, value }];
+    });
+    return series(
+      `op_${m.metricId}`,
+      name,
+      'month',
+      monthly(days, semantics, today).map((x) => ({ period: `${x.month}-01`, value: x.value })),
+      m.unit !== 'USD' ? 'count' : m.metricId === 'net_inflows_usd' ? 'signed_usd' : 'usd'
+    ).map((f) => ({ ...f, group: 'Operations' }));
   });

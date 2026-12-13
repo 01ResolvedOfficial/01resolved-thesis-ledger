@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Figure } from '@/adapters/project-data';
-import { byGroup, dayLabel, freezeFigures, lastComplete, periodEnd, periodLabel } from '@/lib/figures';
+import { byGroup, freezeFigures, monthly, periodEnd, periodId, periodLabel } from '@/lib/figures';
 
 describe('period labels', () => {
   it('names months, quarters and years from their start date', () => {
     expect(periodLabel('2026-07-01', 'quarter')).toBe('Q3 2026');
     expect(periodLabel('2026-11-01', 'month')).toBe('Nov 2026');
     expect(periodLabel('2026-01-01', 'year')).toBe('2026');
+  });
+  it('turns a period into an id part', () => {
+    expect(periodId('2026-07-01', 'quarter')).toBe('2026_q3');
+    expect(periodId('2026-11-01', 'month')).toBe('2026_11');
   });
   it('finds the first day after a period, across years', () => {
     expect(periodEnd('2026-10-01', 'quarter')).toBe('2027-01-01');
@@ -15,8 +19,7 @@ describe('period labels', () => {
   });
 });
 
-describe('dayLabel and byGroup', () => {
-  it('shortens a day', () => expect(dayLabel('2026-12-02')).toBe('Dec 2'));
+describe('byGroup', () => {
   it('orders groups for reading and keeps order within a group', () => {
     const rows = [
       { id: 'a', group: 'ICO' },
@@ -28,16 +31,33 @@ describe('dayLabel and byGroup', () => {
   });
 });
 
-describe('lastComplete', () => {
-  const rows = [{ period: '2026-07-01' }, { period: '2026-10-01' }, { period: '2026-04-01' }];
-  it('skips the current, partial period', () => {
-    expect(lastComplete(rows, 'quarter', '2026-12-13')).toEqual({ period: '2026-07-01' });
+describe('monthly', () => {
+  const days = (month: string, n: number, value: (d: number) => number) =>
+    Array.from({ length: n }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, value: value(i + 1) }));
+  const obs = [...days('2026-10', 31, () => 1), ...days('2026-11', 30, (d) => d), ...days('2026-12', 12, () => 5)];
+  it('sums flows over complete months and skips the current one', () => {
+    expect(monthly(obs, 'flow', '2026-12-13')).toEqual([
+      { month: '2026-10', value: 31 },
+      { month: '2026-11', value: 465 },
+    ]);
   });
-  it('counts a period as complete on the day after it ends', () => {
-    expect(lastComplete(rows, 'quarter', '2027-01-01')).toEqual({ period: '2026-10-01' });
+  it('keeps the last value of a stock', () => {
+    expect(monthly(obs, 'stock', '2026-12-13')).toEqual([
+      { month: '2026-10', value: 1 },
+      { month: '2026-11', value: 30 },
+    ]);
   });
-  it('returns null when nothing has finished', () => {
-    expect(lastComplete([{ period: '2026-12-01' }], 'month', '2026-12-13')).toBeNull();
+  it('averages daily uniques instead of summing them', () => {
+    expect(monthly(obs, 'interval_unique', '2026-12-13')[1]).toEqual({ month: '2026-11', value: 15.5 });
+  });
+  it('drops a flow month with a missing day', () => {
+    expect(
+      monthly(
+        days('2026-11', 29, () => 1),
+        'flow',
+        '2026-12-13'
+      )
+    ).toEqual([]);
   });
 });
 

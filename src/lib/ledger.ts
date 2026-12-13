@@ -10,9 +10,10 @@ import { isWalletAddress, verifyWalletSignature } from '@/adapters/solana';
 import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, type SignedCall, score } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
 import { type FigureSnapshot, freezeFigures } from '@/lib/figures';
+import { MAX_IMAGE_BYTES, MAX_IMAGES, sha256HexBytes, sniffImage } from '@/lib/images';
 import { type Position, position } from '@/lib/pnl';
-import { HandleTakenError, insertResult, insertThesis, type Thesis } from '@/lib/theses';
-import { variableIds } from '@/lib/thesis-text';
+import { HandleTakenError, insertResult, insertThesis, type StoredImage, type Thesis } from '@/lib/theses';
+import { imageHashes, variableIds } from '@/lib/thesis-text';
 
 export class PublishError extends Error {
   constructor(
@@ -43,6 +44,11 @@ export const publishRequest = z.object({
   wallet: z.string().refine(isWalletAddress, 'not a Solana address'),
   postedAt: z.iso.datetime({ precision: 3 }),
   signature: z.string().min(80).max(100),
+  /** Base64 bytes of the images the body cites. */
+  images: z
+    .array(z.string().max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4))
+    .max(MAX_IMAGES)
+    .default([]),
 });
 
 interface Deps {
@@ -115,26 +121,52 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
     throw new PublishError(401, 'signature does not match this call and wallet');
   }
 
+  const images = await citedImages(req.body, req.images);
   const [{ position: p, priceUsd }, figures] = await Promise.all([
     livePosition(deps, req.wallet, project.slug, project.mint),
     citedFigures(deps, req.body, project.slug, project.mint),
   ]);
   try {
-    return await insertThesis(deps.db, {
-      ...call,
-      message,
-      signature: req.signature,
-      priceAtPost: priceUsd,
-      holdingAtPost: p.holding,
-      costKnownAtPost: p.costKnown,
-      avgBuyAtPost: p.avgBuyUsd,
-      figures,
-    });
+    return await insertThesis(
+      deps.db,
+      {
+        ...call,
+        message,
+        signature: req.signature,
+        priceAtPost: priceUsd,
+        holdingAtPost: p.holding,
+        costKnownAtPost: p.costKnown,
+        avgBuyAtPost: p.avgBuyUsd,
+        figures,
+      },
+      images
+    );
   } catch (err) {
     if (err instanceof HandleTakenError) throw new PublishError(409, err.message);
     if ((err as { code?: string }).code === '23505') throw new PublishError(409, 'this signature was already used');
     throw err;
   }
+}
+
+/** Checks each uploaded image by its bytes and keeps the ones the body cites; every cited one must be there. */
+async function citedImages(body: string, uploads: readonly string[]): Promise<StoredImage[]> {
+  const cited = imageHashes(body);
+  if (cited.length > MAX_IMAGES) throw new PublishError(400, `a thesis can show up to ${MAX_IMAGES} images`);
+  const byHash = new Map<string, StoredImage>();
+  for (const b64 of uploads) {
+    const bytes = new Uint8Array(Buffer.from(b64, 'base64'));
+    const mime = sniffImage(bytes);
+    if (!mime || bytes.length > MAX_IMAGE_BYTES) {
+      throw new PublishError(400, 'images must be PNG, JPEG, WebP or GIF and at most 700 KB');
+    }
+    const hash = await sha256HexBytes(bytes);
+    byHash.set(hash, { hash, mime, bytes });
+  }
+  return cited.map((hash) => {
+    const img = byHash.get(hash);
+    if (!img) throw new PublishError(400, 'an image in the thesis was not uploaded, attach it again');
+    return img;
+  });
 }
 
 /** Fetches the figures the body cites now, so the stored values are the server's, never the author's. */
