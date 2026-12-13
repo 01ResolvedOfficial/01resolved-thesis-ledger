@@ -387,35 +387,43 @@ export function CallChart({
   const marker = (value: string, position: 'insideTopLeft' | 'insideTopRight') =>
     ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
 
+  const expander = (
+    <button
+      type='button'
+      aria-label={expanded ? 'Shrink the chart' : 'Expand the chart'}
+      title={expanded ? 'Shrink the chart' : 'Expand the chart'}
+      onClick={() => setExpanded((e) => !e)}
+      className={buttonClass('outline', 'icon', 'size-8')}
+    >
+      {expanded ? <Minimize2 /> : <Maximize2 />}
+    </button>
+  );
+
   return (
     <div
       className={cn('flex flex-1 flex-col gap-4', expanded && 'fixed inset-0 z-200 bg-general-background p-4 md:p-6')}
     >
-      <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
-        {pick && (
-          <div className='flex items-center gap-4'>
-            <h3 className='whitespace-nowrap font-medium font-open-sauce-one text-general-foreground text-sm'>
-              Publish Thesis
-            </h3>
-            <span className='hidden h-4 w-px bg-general-border xl:block' />
-            <Steps step={pick.step} />
+      {/* A toolbar only when there is something besides the expand button, so it costs no row on its own. */}
+      {(pick || action) && (
+        <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
+          {pick && (
+            <div className='flex items-center gap-4'>
+              <h3 className='whitespace-nowrap font-medium font-open-sauce-one text-general-foreground text-sm'>
+                Publish Thesis
+              </h3>
+              <span className='hidden h-4 w-px bg-general-border xl:block' />
+              <Steps step={pick.step} />
+            </div>
+          )}
+          <div className='flex items-center gap-2 md:ml-auto'>
+            {action}
+            {expander}
           </div>
-        )}
-        <div className='flex items-center gap-2 md:ml-auto'>
-          {action}
-          <button
-            type='button'
-            aria-label={expanded ? 'Shrink the chart' : 'Expand the chart'}
-            title={expanded ? 'Shrink the chart' : 'Expand the chart'}
-            onClick={() => setExpanded((e) => !e)}
-            className={buttonClass('outline', 'icon', 'size-8')}
-          >
-            {expanded ? <Minimize2 /> : <Maximize2 />}
-          </button>
         </div>
-      </div>
+      )}
 
       <div ref={box} className='relative flex flex-1 font-open-sauce-one' style={{ minHeight: MIN_HEIGHT }}>
+        {!(pick || action) && <div className='absolute top-0 right-0 z-10'>{expander}</div>}
         <div className='relative min-w-0 flex-1'>
           {/* Absolute, so the chart fills the box's height without setting it. */}
           <div className='absolute inset-0'>
