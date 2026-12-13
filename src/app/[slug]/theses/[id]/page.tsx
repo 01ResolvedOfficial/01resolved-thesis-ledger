@@ -3,6 +3,7 @@ import {
   Coins,
   Fingerprint,
   History,
+  Leaf,
   Lock,
   SquareArrowOutUpRight,
   Tag,
@@ -114,6 +115,8 @@ export default async function ThesisPage({
   const horizon = daysBetween(dayOf(postedMs), t.checkDate);
   const replay = replayWindows(prices, t.condition, target / t.priceAtPost, horizon);
   const record = records.get(t.wallet);
+  // No other call by this wallet yet, so there is no record to show.
+  const firstCall = !record || record.posted <= 1;
   // Green when most checked calls hit, red when most missed.
   const accuracyTone =
     record && record.checked > 0
@@ -153,15 +156,17 @@ export default async function ThesisPage({
               @{t.handle}
             </TextLink>
           </span>
-          <span
-            className='text-general-muted-foreground'
-            title={record?.checked ? `${record.hits} of ${record.checked} checked calls right` : undefined}
-          >
-            Accuracy{' '}
-            <span className={cn('font-medium', toneText[accuracyTone])}>
-              {record && record.checked > 0 ? share(record.hits / record.checked) : 'Unknown'}
+          {record?.checked ? (
+            <span
+              className='text-general-muted-foreground'
+              title={`${record.hits} of ${record.checked} checked calls right`}
+            >
+              Accuracy{' '}
+              <span className={cn('font-medium', toneText[accuracyTone])}>{share(record.hits / record.checked)}</span>
             </span>
-          </span>
+          ) : (
+            firstCall && <FirstCall />
+          )}
           <span className='text-general-muted-foreground'>
             Posted <span className='font-medium text-general-foreground'>{stamp(t.postedAt)}</span>
           </span>
@@ -218,15 +223,12 @@ export default async function ThesisPage({
                 <span>Posted {usd(t.priceAtPost)}</span>
                 <span>Target {targetText(t.targetUsd)}</span>
               </div>
-              <div className='h-2 w-full overflow-hidden rounded-full bg-general-unofficial-accent-2'>
+              {/* 01resolved.com's proposal bar: a tinted fill with a solid edge in a bordered track. */}
+              <div className='relative h-3 overflow-hidden rounded-full border border-general-border bg-general-background-alt'>
                 <div
                   className={cn(
-                    'h-full rounded-full',
-                    tone === 'positive'
-                      ? 'bg-semantic-success-foreground'
-                      : tone === 'negative'
-                        ? 'bg-semantic-error-foreground'
-                        : 'bg-general-foreground'
+                    'absolute h-full border-r-2',
+                    tone === 'negative' ? 'border-data-red bg-data-red/25' : 'border-data-green bg-data-green/25'
                   )}
                   style={{ width: `${progress * 100}%` }}
                 />
@@ -273,8 +275,10 @@ export default async function ThesisPage({
                     {share(record.hits / record.checked)}
                   </span>
                 </span>
+              ) : firstCall ? (
+                <FirstCall />
               ) : (
-                <Muted>Accuracy unknown</Muted>
+                <Muted>No calls checked yet</Muted>
               )}
             </div>
             <Rule />
@@ -383,7 +387,7 @@ export default async function ThesisPage({
                 <Rule />
                 <Muted className='flex items-center gap-1.5'>
                   <Lock className='size-3.5 shrink-0' />
-                  01Resolved Data. Locked and published.
+                  01Resolved Data. Published and locked.
                 </Muted>
               </>
             )}
@@ -491,5 +495,15 @@ export default async function ThesisPage({
         )}
       </div>
     </div>
+  );
+}
+
+/** Shown where an accuracy would be when this is the author's first call. */
+function FirstCall() {
+  return (
+    <span className={cn(TEXT, 'flex items-center gap-1 font-medium text-general-foreground text-xs')}>
+      <Leaf className='size-3.5 text-data-green' />
+      First call
+    </span>
   );
 }
