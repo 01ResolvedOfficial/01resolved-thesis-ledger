@@ -1,4 +1,4 @@
-import { CalendarCheck, Clock, Coins, History, Radio, Receipt, Target, Wallet } from 'lucide-react';
+import { Clock, Coins, History, Receipt, Target, Wallet } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
 import {
@@ -268,18 +268,6 @@ export default async function ThesisPage({
             </div>
             <Rule />
             <div className='flex flex-col gap-2.5'>
-              {t.result ? (
-                <StatRow label='Price at check' icon={<CalendarCheck />}>
-                  {usd(t.result.priceAtCheck)}
-                </StatRow>
-              ) : (
-                <StatRow label='Today' icon={<Radio />}>
-                  <span className='inline-flex items-center gap-1.5'>
-                    <span className='size-1.5 animate-pulse rounded-full bg-semantic-success-foreground' />
-                    {spot ? usd(spot.usd) : '—'}
-                  </span>
-                </StatRow>
-              )}
               <StatRow label='Hit rate' icon={<History />}>
                 <HitRate
                   slug={slug}
