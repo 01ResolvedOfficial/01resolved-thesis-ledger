@@ -183,7 +183,9 @@ export default async function ThesisPage({
           ) : (
             <Card className='flex flex-col gap-4'>
               <div className='flex flex-wrap items-baseline justify-between gap-2'>
-                <CardLabel>Thesis wallet&apos;s trades in {t.symbol}</CardLabel>
+                <CardLabel>
+                  @{t.handle}&apos;s trades in {t.symbol}
+                </CardLabel>
                 <Muted>From 30 days before posting. {since} since posting.</Muted>
               </div>
               {trades === null ? (
@@ -285,7 +287,11 @@ export default async function ThesisPage({
           </Card>
 
           <Card className='flex flex-col gap-3'>
-            <CardLabel>Thesis Wallet</CardLabel>
+            <CardLabel>
+              <TextLink href={`/${slug}/theses/author/${t.handle}`} className='text-general-foreground'>
+                @{t.handle}
+              </TextLink>
+            </CardLabel>
             <div className='flex flex-col gap-2.5'>
               <StatRow label='Wallet' icon={<Wallet />}>
                 <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
@@ -326,9 +332,6 @@ export default async function ThesisPage({
 
           <Card className='flex flex-col gap-3'>
             <CardLabel>Signature</CardLabel>
-            <Muted>
-              The thesis wallet signed this thesis when it was posted, so it can&apos;t be edited or deleted.
-            </Muted>
             <div className='flex flex-col gap-2.5'>
               <StatRow label='Signed' icon={<Clock />}>
                 {stamp(t.postedAt)}
