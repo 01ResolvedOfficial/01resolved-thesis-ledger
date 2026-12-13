@@ -3,21 +3,40 @@ import type { ReactNode } from 'react';
 import { type Inline, parseThesis } from '@/lib/thesis-text';
 import { cn, TEXT } from './ui';
 
-/** What a variable tag shows: its label, the value, and a hover note such as when it was frozen. */
+/** A figure in the text: the value inline; on hover, when it is from, what it is and where it came from. */
 export interface ShownVariable {
   readonly label: string;
   readonly value: string;
-  readonly note: string;
+  /** "Dec 13, 2026, 00:51 UTC" for a posted thesis, "Now" in a draft. */
+  readonly when: string;
+  /** The 01Resolved section it comes from, such as Treasury. */
+  readonly group: string;
 }
 
 export function VariableTag({ v }: { v: ShownVariable }) {
+  // Spans only: the tag sits inside a paragraph. Shown on hover and on keyboard focus.
   return (
-    <span
-      title={v.note}
-      className='mx-0.5 inline-flex cursor-help items-baseline gap-1 whitespace-nowrap rounded-md border border-general-border bg-general-secondary px-1.5 py-px align-baseline text-xs leading-normal'
-    >
-      <span className='text-general-muted-foreground'>{v.label}</span>
-      <span className='font-medium text-general-foreground tabular-nums'>{v.value}</span>
+    <span className='group/var relative mx-0.5 inline-block align-baseline'>
+      <span
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: focus opens the same card hover does
+        tabIndex={0}
+        className='inline-flex cursor-help whitespace-nowrap rounded-md border border-general-border bg-general-secondary px-1.5 py-px font-medium text-general-foreground text-xs tabular-nums leading-normal outline-none focus-visible:ring-1 focus-visible:ring-general-foreground'
+      >
+        {v.value}
+      </span>
+      <span className='invisible absolute bottom-full left-0 z-20 pb-2 opacity-0 transition-opacity group-focus-within/var:visible group-focus-within/var:opacity-100 group-hover/var:visible group-hover/var:opacity-100'>
+        <span className='flex min-w-56 flex-col gap-2 whitespace-nowrap rounded-lg border border-general-border bg-popover-popover p-3 text-sm leading-normal shadow-lg'>
+          <span className='font-medium text-general-muted-foreground'>{v.when}</span>
+          <span className='flex items-center justify-between gap-6'>
+            <span className='text-general-muted-foreground'>{v.label}</span>
+            <span className='font-medium text-general-foreground tabular-nums'>{v.value}</span>
+          </span>
+          <span className='flex items-center justify-between gap-6'>
+            <span className='text-general-muted-foreground'>Source</span>
+            <span className='text-general-muted-foreground'>01Resolved, {v.group}</span>
+          </span>
+        </span>
+      </span>
     </span>
   );
 }

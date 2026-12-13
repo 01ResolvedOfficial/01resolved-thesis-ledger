@@ -170,7 +170,7 @@ export default async function ThesisPage({
                 vars={Object.fromEntries(
                   (t.figures?.values ?? []).map((f) => [
                     f.id,
-                    { label: f.label, value: figure(f), note: `${f.label} at posting: ${figure(f)}` },
+                    { label: f.label, value: figure(f), when: stamp(t.figures?.at ?? t.postedAt), group: f.group },
                   ])
                 )}
               />
@@ -237,6 +237,56 @@ export default async function ThesisPage({
         </div>
 
         <div className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
+          <Card className='flex flex-col gap-4'>
+            <div className='flex items-baseline justify-between gap-3'>
+              <p className={cn(TEXT, 'font-medium text-lg', toneText[tone])}>{verdict}</p>
+              <Muted>{t.result ? `Ended ${date(t.checkDate)}` : `Ends ${date(t.checkDate)}`}</Muted>
+            </div>
+            <p className={cn(TEXT, 'font-medium text-base text-general-foreground')}>
+              {t.symbol} {conditionText(t.condition)} {targetText(t.targetUsd)}
+            </p>
+            <div className='flex flex-col gap-1.5'>
+              <div className={cn(TEXT, 'flex justify-between text-general-muted-foreground text-xs')}>
+                <span>Posted {usd(t.priceAtPost)}</span>
+                <span>Target {targetText(t.targetUsd)}</span>
+              </div>
+              <div className='h-2 w-full overflow-hidden rounded-full bg-general-unofficial-accent-2'>
+                <div
+                  className={cn(
+                    'h-full rounded-full',
+                    tone === 'positive'
+                      ? 'bg-semantic-success-foreground'
+                      : tone === 'negative'
+                        ? 'bg-semantic-error-foreground'
+                        : 'bg-general-foreground'
+                  )}
+                  style={{ width: `${progress * 100}%` }}
+                />
+              </div>
+              <p className={cn(TEXT, 'text-center text-general-muted-foreground text-xs')}>
+                {t.result
+                  ? `Scored at ${usd(t.result.priceAtCheck)}`
+                  : now === null
+                    ? 'Today’s price is not available'
+                    : `${pct(requiredMove(now, target), true)} from today`}
+              </p>
+            </div>
+            <Rule />
+            <div className='flex flex-col gap-2.5'>
+              <StatRow label='Past odds' icon={<History />}>
+                <HitRate
+                  slug={slug}
+                  condition={t.condition}
+                  targetUsd={t.targetUsd}
+                  horizon={horizon}
+                  today={dayOf(Date.now())}
+                  hits={replay.hits}
+                  windows={replay.windows}
+                />
+              </StatRow>
+            </div>
+          </Card>
+
           <Card className='flex flex-col gap-3'>
             <CardLabel>
               <TextLink href={`/${slug}/theses/author/${t.handle}`} className='text-general-foreground'>
@@ -298,56 +348,6 @@ export default async function ThesisPage({
               )}
               <StatRow label='Trades since posting' icon={<History />}>
                 {trades === null ? '—' : since}
-              </StatRow>
-            </div>
-          </Card>
-
-          <Card className='flex flex-col gap-4'>
-            <div className='flex items-baseline justify-between gap-3'>
-              <p className={cn(TEXT, 'font-medium text-lg', toneText[tone])}>{verdict}</p>
-              <Muted>{t.result ? `Ended ${date(t.checkDate)}` : `Ends ${date(t.checkDate)}`}</Muted>
-            </div>
-            <p className={cn(TEXT, 'font-medium text-base text-general-foreground')}>
-              {t.symbol} {conditionText(t.condition)} {targetText(t.targetUsd)}
-            </p>
-            <div className='flex flex-col gap-1.5'>
-              <div className={cn(TEXT, 'flex justify-between text-general-muted-foreground text-xs')}>
-                <span>Posted {usd(t.priceAtPost)}</span>
-                <span>Target {targetText(t.targetUsd)}</span>
-              </div>
-              <div className='h-2 w-full overflow-hidden rounded-full bg-general-unofficial-accent-2'>
-                <div
-                  className={cn(
-                    'h-full rounded-full',
-                    tone === 'positive'
-                      ? 'bg-semantic-success-foreground'
-                      : tone === 'negative'
-                        ? 'bg-semantic-error-foreground'
-                        : 'bg-general-foreground'
-                  )}
-                  style={{ width: `${progress * 100}%` }}
-                />
-              </div>
-              <p className={cn(TEXT, 'text-center text-general-muted-foreground text-xs')}>
-                {t.result
-                  ? `Scored at ${usd(t.result.priceAtCheck)}`
-                  : now === null
-                    ? 'Today’s price is not available'
-                    : `${pct(requiredMove(now, target), true)} from today`}
-              </p>
-            </div>
-            <Rule />
-            <div className='flex flex-col gap-2.5'>
-              <StatRow label='Past odds' icon={<History />}>
-                <HitRate
-                  slug={slug}
-                  condition={t.condition}
-                  targetUsd={t.targetUsd}
-                  horizon={horizon}
-                  today={dayOf(Date.now())}
-                  hits={replay.hits}
-                  windows={replay.windows}
-                />
               </StatRow>
             </div>
           </Card>

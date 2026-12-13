@@ -184,7 +184,7 @@ export function WriteThesis({
               group: f.group,
               family: f.family,
               value,
-              note: `${f.label} now: ${value}`,
+              when: 'Now',
             };
           })
         );
