@@ -1,6 +1,7 @@
 'use client';
 
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from './icons';
 import { cn } from './ui';
 
@@ -19,12 +20,22 @@ export function Modal({
   /** Twice as wide, for an image preview. */
   wide?: boolean;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current
+      ?.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      ?.focus();
+    return () => previous?.focus();
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  const modal = (
     <div className='fixed inset-0 z-9999'>
       <button
         type='button'
@@ -33,6 +44,7 @@ export function Modal({
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
         role='dialog'
         aria-modal='true'
         aria-label={title}
@@ -59,4 +71,7 @@ export function Modal({
       </div>
     </div>
   );
+
+  // Escape sticky project-header stacking contexts; the fixed site header otherwise stays above the dialog.
+  return typeof document === 'undefined' ? null : createPortal(modal, document.body);
 }

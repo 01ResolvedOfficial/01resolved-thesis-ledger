@@ -8,6 +8,7 @@ import type {
   NavChart,
   Project,
   ProjectDataAdapter,
+  ProjectSocialType,
   ProjectSummary,
   Proposal,
 } from '@/adapters/project-data';
@@ -25,6 +26,11 @@ type LaunchRow = {
   premiumDiscountPct: string | null;
 };
 type MarketMetrics = { baseMint: string };
+type DaoOverview = {
+  baseMint: string;
+  url: string | null;
+  socials: { type: string; value: string }[] | null;
+};
 type Pct = { pct: string | null } | null;
 type FullMetrics = {
   tokenPrice: string | null;
@@ -125,16 +131,22 @@ export class ResolvedAdapter implements ProjectDataAdapter {
   async project(slug: string): Promise<Project | null> {
     const row = (await this.launches()).find((r) => r.organizationSlug === slug);
     if (!row?.tokenSymbol) return null;
-    const metrics = await this.get<MarketMetrics>(
-      `/project-overview/market-metrics?slug=${encodeURIComponent(slug)}`,
-      60 * MINUTE
-    );
+    const q = `slug=${encodeURIComponent(slug)}`;
+    const overview = await this.get<DaoOverview>(`/dao/overview?${q}`, 60 * MINUTE).catch(() => null);
+    const mint =
+      overview?.baseMint ??
+      (await this.get<MarketMetrics>(`/project-overview/market-metrics?${q}`, 60 * MINUTE)).baseMint;
     return {
       ...summary(row),
-      mint: metrics.baseMint,
+      mint,
       fdvUsd: num(row.fdv),
       navAsUsd: num(row.navPerAdjustedShareUsd),
       premiumPct: num(row.premiumDiscountPct),
+      url: overview?.url ? externalHref(overview.url) : null,
+      socials: (overview?.socials ?? []).flatMap((s) => {
+        const value = externalHref(s.value);
+        return isProjectSocialType(s.type) && value ? [{ type: s.type, value }] : [];
+      }),
     };
   }
 
@@ -247,6 +259,33 @@ export class ResolvedAdapter implements ProjectDataAdapter {
     return row && row.allocation > 0 ? { tokens: row.allocation, costUsd: row.contribution - row.refunded } : null;
   }
 }
+
+const PROJECT_SOCIAL_TYPES: readonly ProjectSocialType[] = [
+  'x',
+  'youtube',
+  'discord',
+  'github',
+  'website',
+  'telegram',
+  'fundraise_page',
+  'docs',
+];
+
+const isProjectSocialType = (type: string): type is ProjectSocialType =>
+  (PROJECT_SOCIAL_TYPES as readonly string[]).includes(type);
+
+/** Project links are admin-entered; add a missing scheme and keep only web URLs. */
+const externalHref = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(withScheme);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
+  }
+};
 
 const summary = (r: LaunchRow): ProjectSummary => ({
   slug: r.organizationSlug,
