@@ -120,7 +120,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
         backgroundImage: c.wash,
       }}
     >
-      {/* Header: the brand left, the project right. */}
+      {/* Header: the brand left, what this is and when it was made right. */}
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <div style={{ ...row, gap: 12 }}>
           {/* biome-ignore lint/a11y/noSvgWithoutTitle: drawn into a PNG by next/og; the image carries its alt text */}
@@ -132,48 +132,55 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             <path fill={c.strong} d={WORDMARK_PATH} />
           </svg>
         </div>
-        <div style={{ ...row, gap: 10 }}>
-          {data.imageUrl ? (
-            // biome-ignore lint/performance/noImgElement: drawn by next/og, not the browser
-            <img src={data.imageUrl} width={32} height={32} alt='' style={{ borderRadius: 8 }} />
-          ) : (
-            // As 01resolved.com's snapshots do for a logo they cannot draw: its first letter.
-            <div
-              style={{
-                ...row,
-                justifyContent: 'center',
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: BRAND,
-                color: '#ffffff',
-                fontSize: 16,
-                fontWeight: 600,
-              }}
-            >
-              {data.projectName.charAt(0).toUpperCase()}
-            </div>
-          )}
-          <span style={{ fontSize: 20, fontWeight: 500 }}>{data.projectName}</span>
-          <span
-            style={{
-              fontSize: 13,
-              fontWeight: 500,
-              color: c.subtle,
-              padding: '3px 8px',
-              borderRadius: 6,
-              border: `1px solid ${c.border}`,
-            }}
-          >
-            {data.symbol}
-          </span>
+        <div style={{ ...col, alignItems: 'flex-end', gap: 4 }}>
+          <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: 0.4 }}>THESIS SNAPSHOT</span>
+          <span style={{ fontSize: 13, color: c.subtle }}>{data.madeAt}</span>
         </div>
       </div>
 
       <div style={{ ...row, alignItems: 'stretch', gap: 40 }}>
         {/* The thesis: who called what, and where it stands. */}
         <div style={{ ...col, width: 520, justifyContent: 'space-between' }}>
-          <div style={{ ...col, gap: 18 }}>
+          <div style={{ ...col, gap: 14 }}>
+            <div style={{ ...row, gap: 10 }}>
+              {data.imageUrl ? (
+                // biome-ignore lint/performance/noImgElement: drawn by next/og, not the browser
+                <img src={data.imageUrl} width={32} height={32} alt='' style={{ borderRadius: 8 }} />
+              ) : (
+                // As 01resolved.com's snapshots do for a logo they cannot draw: its first letter.
+                <div
+                  style={{
+                    ...row,
+                    justifyContent: 'center',
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    backgroundColor: BRAND,
+                    color: '#ffffff',
+                    fontSize: 16,
+                    fontWeight: 600,
+                  }}
+                >
+                  {data.projectName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <span style={{ fontSize: 20, fontWeight: 500 }}>{data.projectName}</span>
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: c.subtle,
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: `1px solid ${c.border}`,
+                }}
+              >
+                {data.symbol}
+              </span>
+            </div>
+            <span style={{ fontSize: 40, fontWeight: 500, lineHeight: 1.12, letterSpacing: -0.5 }}>
+              {clip(data.title, 56)}
+            </span>
             <div style={{ ...row, gap: 12 }}>
               <div style={{ ...pill, color: s.color }}>
                 <div style={{ width: 8, height: 8, borderRadius: 8, backgroundColor: s.color }} />
@@ -210,20 +217,17 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
                 </div>
               )}
             </div>
-            <span style={{ fontSize: 46, fontWeight: 500, lineHeight: 1.12, letterSpacing: -0.6 }}>
-              {clip(data.title, 60)}
-            </span>
           </div>
 
           {/* The call itself, as one sentence with the target in large. */}
           <div style={{ ...col, gap: 4 }}>
-            <span style={{ fontSize: 20, color: c.subtle }}>{data.call}</span>
+            <span style={{ fontSize: 18, color: c.subtle }}>{data.call}</span>
             <div style={{ ...row, alignItems: 'baseline', gap: 14 }}>
               <span
                 style={{
-                  fontSize: 72,
+                  fontSize: 60,
                   fontWeight: 500,
-                  lineHeight: 1.05,
+                  lineHeight: 1,
                   letterSpacing: -1.5,
                   color: data.status === 'open' ? c.strong : s.color,
                 }}
@@ -254,10 +258,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             backgroundColor: c.card,
           }}
         >
-          <div style={{ ...row, justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 16, fontWeight: 500 }}>{`${data.symbol} price`}</span>
-            <span style={{ fontSize: 14, color: c.subtle }}>{`Since ${data.chartFrom}`}</span>
-          </div>
+          <span style={{ fontSize: 15, color: c.subtle }}>{`${data.symbol} price since ${data.chartFrom}`}</span>
           {ch ? (
             <div style={{ display: 'flex', position: 'relative', width: CHART.width, height: CHART.height }}>
               {/* biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the labels around it */}
@@ -308,31 +309,47 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
               >
                 {`Target ${data.target}`}
               </div>
+              {/* Today's price beside its dot, and Posted at its own when the two are apart. */}
+              <div
+                style={{
+                  ...row,
+                  position: 'absolute',
+                  left: Math.min(ch.lastX + 10, CHART.width - 84),
+                  top: Math.min(Math.max(ch.lastY - 12, 0), CHART.height - 24),
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  backgroundColor: BRAND,
+                  color: '#ffffff',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                {data.now}
+              </div>
+              {ch.lastX - ch.postedX > 90 && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: Math.max(ch.postedX - 24, 0),
+                    top: ch.postedY > 40 ? ch.postedY - 30 : ch.postedY + 12,
+                    fontSize: 13,
+                    color: c.subtle,
+                  }}
+                >
+                  Posted
+                </div>
+              )}
             </div>
           ) : (
             <div style={{ ...row, flex: 1, justifyContent: 'center', fontSize: 15, color: c.subtle }}>
               Price history is not available
             </div>
           )}
-          <div style={{ ...row, gap: 18, fontSize: 13, color: c.subtle }}>
-            <div style={{ ...row, gap: 6 }}>
-              <div style={{ width: 10, height: 10, borderRadius: 10, border: `2px solid ${BRAND}` }} />
-              Posted
-            </div>
-            <div style={{ ...row, gap: 6 }}>
-              <div style={{ width: 10, height: 10, borderRadius: 10, backgroundColor: BRAND }} />
-              {data.nowLabel}
-            </div>
-            <div style={{ ...row, gap: 6 }}>
-              <div style={{ width: 14, height: 10, backgroundColor: c.strong, opacity: 0.12 }} />
-              Call window
-            </div>
-          </div>
         </div>
       </div>
 
       <div style={{ ...row, justifyContent: 'space-between', fontSize: 13, color: c.subtle }}>
-        <span>{`Thesis snapshot, ${data.madeAt}`}</span>
+        <span>{`${data.projectName} on 01Resolved`}</span>
         <span>Signed by the author&apos;s wallet. Scored on the CoinGecko price at 00:00 UTC.</span>
       </div>
     </div>
