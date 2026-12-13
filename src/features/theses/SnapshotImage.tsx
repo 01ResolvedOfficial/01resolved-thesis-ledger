@@ -48,7 +48,7 @@ export interface SnapshotData {
 }
 
 /** The chart's box inside the result card. */
-export const CHART = { width: 492, height: 180 } as const;
+export const CHART = { width: 492, height: 150 } as const;
 
 // 01Resolved brand blue, the page chart's call window.
 const BRAND = '#546bf5';
