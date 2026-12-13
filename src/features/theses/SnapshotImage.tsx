@@ -48,7 +48,7 @@ export interface SnapshotData {
 }
 
 /** The chart's box inside the result card. */
-export const CHART = { width: 412, height: 140 } as const;
+export const CHART = { width: 492, height: 180 } as const;
 
 // 01Resolved brand blue, the page chart's call window.
 const BRAND = '#546bf5';
@@ -251,7 +251,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             style={{
               ...col,
               justifyContent: 'center',
-              width: 460,
+              width: 540,
               flexShrink: 0,
               borderRadius: 8,
               border: `1px solid ${c.border}`,
@@ -304,6 +304,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
                       strokeDasharray='5 4'
                     />
                     <circle cx={ch.endX - 5} cy={ch.targetY} r={4} fill={c.card} stroke={callColor} strokeWidth={2} />
+                    <circle cx={ch.postedX} cy={ch.postedY} r={4} fill={c.card} stroke={callColor} strokeWidth={2} />
                     <circle cx={ch.lastX} cy={ch.lastY} r={4} fill={BRAND} />
                   </svg>
                   <div
