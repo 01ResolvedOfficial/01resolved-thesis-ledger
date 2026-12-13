@@ -316,7 +316,7 @@ export default async function ThesisPage({
             Thesis
           </PillLink>
           <PillLink href={`/${slug}/theses/${t.id}?tab=trades`} active={tab === 'trades'}>
-            Trades {trades?.length ? trades.length : ''}
+            Trades
           </PillLink>
         </PillTabs>
         {tab === 'thesis' ? (
