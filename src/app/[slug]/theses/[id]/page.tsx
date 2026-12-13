@@ -1,4 +1,4 @@
-import { Clock, Coins, History, Receipt, Target, Wallet } from 'lucide-react';
+import { ChevronRight, Clock, Coins, Fingerprint, History, Receipt, Target, Wallet } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
 import {
@@ -34,7 +34,7 @@ import {
   Tr,
   toneText,
 } from '@/features/theses/ui';
-import { requiredMove } from '@/lib/calls';
+import { requiredMove, sha256Hex } from '@/lib/calls';
 import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
 import { replayWindows } from '@/lib/replay';
@@ -76,6 +76,8 @@ export default async function ThesisPage({
   const horizon = daysBetween(dayOf(postedMs), t.checkDate);
   const replay = replayWindows(prices, t.condition, target / t.priceAtPost, horizon);
   const record = records.get(t.wallet);
+  // The same hash of the text the wallet signed, so anyone can check the body was not altered.
+  const fingerprint = await sha256Hex(t.body);
   const since = trades?.filter((tr) => Date.parse(tr.at) >= postedMs).length ?? 0;
   const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
 
@@ -324,13 +326,33 @@ export default async function ThesisPage({
 
           <Card className='flex flex-col gap-3'>
             <CardLabel>Signature</CardLabel>
-            <details>
-              <summary className={cn(TEXT, 'cursor-pointer text-general-hyperlink text-sm')}>Signed message</summary>
-              <pre className='mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-general-background-alt p-3 font-open-sauce-one text-xs leading-normal'>
+            <Muted>
+              The thesis wallet signed this thesis when it was posted, so it can&apos;t be edited or deleted.
+            </Muted>
+            <div className='flex flex-col gap-2.5'>
+              <StatRow label='Signed' icon={<Clock />}>
+                {stamp(t.postedAt)}
+              </StatRow>
+              <StatRow label='Fingerprint' icon={<Fingerprint />}>
+                <span title={`SHA-256 of the thesis text: ${fingerprint}`}>
+                  {fingerprint.slice(0, 6)}…{fingerprint.slice(-6)}
+                </span>
+              </StatRow>
+            </div>
+            <details className='group'>
+              <summary
+                className={cn(
+                  TEXT,
+                  'flex cursor-pointer list-none items-center gap-1 text-general-hyperlink text-sm [&::-webkit-details-marker]:hidden'
+                )}
+              >
+                <ChevronRight className='size-3.5 transition-transform group-open:rotate-90' />
+                View signed message
+              </summary>
+              <pre className='mt-2 whitespace-pre-wrap rounded-md bg-general-background-alt p-3 font-open-sauce-one text-xs leading-relaxed [overflow-wrap:anywhere]'>
                 {t.message}
               </pre>
             </details>
-            <Muted>Signed by this wallet. It cannot be edited or deleted.</Muted>
           </Card>
         </div>
       </div>

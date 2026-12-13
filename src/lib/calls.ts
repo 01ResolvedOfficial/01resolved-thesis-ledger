@@ -52,21 +52,36 @@ export async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The exact text the wallet signs and the server verifies. Changing it invalidates every stored signature. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2027-02-28" -> "Feb 28, 2027". Built by hand, not with Intl, so browser and server agree byte for byte. */
+export function signedDay(day: string): string {
+  const [y, m, d] = day.split('-');
+  return `${MONTHS[Number(m) - 1]} ${Number(d)}, ${y}`;
+}
+
+/** "2026-12-13T00:51:02.367Z" -> "Dec 13, 2026, 00:51:02 UTC". */
+export const signedTime = (iso: string): string => `${signedDay(iso.slice(0, 10))}, ${iso.slice(11, 19)} UTC`;
+
+/**
+ * The exact text the wallet shows and signs, and the server verifies. Each posted thesis keeps the
+ * text it signed, so rewording this changes new posts only.
+ */
 export async function canonicalMessage(c: SignedCall): Promise<string> {
   return [
-    '01Resolved Thesis Ledger',
-    'I am publishing this price call. It cannot be edited or deleted.',
+    'Sign to post a thesis on 01Resolved',
     '',
-    `Token: ${c.symbol} (${c.mint})`,
-    `About: ${c.proposal ? `proposal ${c.proposal.publicKey}` : c.projectSlug}`,
-    `Call: price ${conditionText(c.condition)} $${c.targetUsd} on ${c.checkDate}`,
-    'Scored on: CoinGecko price at 00:00 UTC',
+    "You're posting a price call. Once posted, it can't be edited or deleted.",
+    '',
+    `Call: ${c.symbol} ${conditionText(c.condition)} $${c.targetUsd} on ${signedDay(c.checkDate)}`,
+    'Scored with: the CoinGecko price at 00:00 UTC that day',
     `Title: ${c.title}`,
-    `Thesis SHA-256: ${await sha256Hex(c.body)}`,
     `Author: @${c.handle}`,
+    c.proposal ? `On proposal: ${c.proposal.title} (${c.proposal.publicKey})` : `On: the ${c.symbol} token`,
+    `Token address: ${c.mint}`,
     `Wallet: ${c.wallet}`,
-    `Posted: ${c.postedAt}`,
+    `Thesis fingerprint (SHA-256): ${await sha256Hex(c.body)}`,
+    `Posted: ${signedTime(c.postedAt)}`,
   ].join('\n');
 }
 

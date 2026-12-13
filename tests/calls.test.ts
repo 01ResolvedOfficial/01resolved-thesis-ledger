@@ -20,13 +20,15 @@ describe('normalizeUsd', () => {
 });
 
 describe('canonicalMessage', () => {
-  it('names token, condition, target, check date, wallet and timestamp', async () => {
+  it('reads plainly: the call, how it is scored, token, wallet and time', async () => {
     const msg = await canonicalMessage(call);
-    expect(msg).toContain('Token: UMBRA (PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta)');
-    expect(msg).toContain('Call: price at or above $0.3 on 2027-02-28');
-    expect(msg).toContain('Scored on: CoinGecko price at 00:00 UTC');
+    expect(msg.split('\n')[0]).toBe('Sign to post a thesis on 01Resolved');
+    expect(msg).toContain('Call: UMBRA at or above $0.3 on Feb 28, 2027');
+    expect(msg).toContain('Scored with: the CoinGecko price at 00:00 UTC that day');
+    expect(msg).toContain('On: the UMBRA token');
+    expect(msg).toContain('Token address: PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta');
     expect(msg).toContain(`Wallet: ${call.wallet}`);
-    expect(msg).toContain('Posted: 2026-12-09T14:32:00.000Z');
+    expect(msg).toContain('Posted: Dec 9, 2026, 14:32:00 UTC');
   });
 
   it('is deterministic and changes with any signed field, including the body', async () => {
@@ -40,7 +42,7 @@ describe('canonicalMessage', () => {
         ...call,
         proposal: { publicKey: '13baNpxYCRjSdrVSBpQuzqqtoDtW1hAXm9kRszZK2dY2', title: 'x' },
       })
-    ).toContain('About: proposal 13baNpxYCRjSdrVSBpQuzqqtoDtW1hAXm9kRszZK2dY2');
+    ).toContain('On proposal: x (13baNpxYCRjSdrVSBpQuzqqtoDtW1hAXm9kRszZK2dY2)');
   });
 });
 
