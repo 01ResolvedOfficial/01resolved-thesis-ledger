@@ -4,7 +4,6 @@ import {
   Fingerprint,
   History,
   Lock,
-  Megaphone,
   SquareArrowOutUpRight,
   Tag,
   TrendingDown,
@@ -144,7 +143,6 @@ export default async function ThesisPage({
             <TextLink href={`/${slug}/theses/author/${t.handle}`} className='font-medium text-general-foreground'>
               @{t.handle}
             </TextLink>
-            {record && record.checked > 0 && `, ${record.hits} of ${record.checked} calls hit`}
           </span>
           <span className='text-general-muted-foreground'>
             Posted <span className='font-medium text-general-foreground'>{stamp(t.postedAt)}</span>
@@ -281,14 +279,11 @@ export default async function ThesisPage({
                   {shortKey(t.wallet)}
                 </a>
               </StatRow>
-              <StatRow label='Calls' icon={<Megaphone />}>
-                {record?.posted ?? 1}
-              </StatRow>
-              <StatRow label='Wins / Losses' icon={<Trophy />}>
-                {record && record.checked > 0 ? (
+              <StatRow label='Record' icon={<Trophy />}>
+                {record ? (
                   <>
-                    <span className={toneText.positive}>{record.hits}</span> /{' '}
-                    <span className={toneText.negative}>{record.checked - record.hits}</span>
+                    {record.hits} won, {record.checked - record.hits} lost
+                    <span className='text-general-muted-foreground'>, {record.posted - record.checked} open</span>
                   </>
                 ) : (
                   '—'
