@@ -25,6 +25,7 @@ import {
   target as targetText,
   usd,
 } from '@/features/theses/format';
+import { InfoTip } from '@/features/theses/InfoTip';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
 import { SignedMessage } from '@/features/theses/SignedMessage';
@@ -114,7 +115,6 @@ export default async function ThesisPage({
   const record = records.get(t.wallet);
   // The same hash of the text the wallet signed, so anyone can check the body was not altered.
   const fingerprint = await sha256Hex(t.body);
-  const since = trades?.filter((tr) => Date.parse(tr.at) >= postedMs).length ?? 0;
   const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
 
   // Where the price stands between posting and target: today's while open, the scored one after.
@@ -275,8 +275,8 @@ export default async function ThesisPage({
               </StatRow>
               {t.holdingAtPost > 0 && (
                 <>
-                  <StatRow label='Cost known for' icon={<Receipt />}>
-                    {share(t.costKnownAtPost)} of holding
+                  <StatRow label='Cost known' icon={<Receipt />}>
+                    {share(t.costKnownAtPost)}
                   </StatRow>
                   {atNow && (
                     <StatRow label={t.result ? 'PnL at check' : 'PnL today'} icon={<Clock />}>
@@ -358,7 +358,7 @@ export default async function ThesisPage({
               <div className='grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6'>
                 <MetricCard label='Held at posting' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
                 <MetricCard label='Avg. buy price' value={t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)} />
-                <MetricCard label='Cost known for' value={`${share(t.costKnownAtPost)} of holding`} />
+                <MetricCard label='Cost known' value={share(t.costKnownAtPost)} />
                 {(
                   [
                     ['PnL at posting', atPost],
@@ -366,26 +366,35 @@ export default async function ThesisPage({
                     ['PnL if it hits', atTarget],
                   ] as const
                 ).map(([label, p]) => (
-                  <MetricCard
-                    key={label}
-                    label={label}
-                    value={<Pnl usd={p?.usd ?? null} ofCost={p?.pct} />}
-                    note={p && `On the ${share(t.costKnownAtPost)} with known cost`}
-                  />
+                  <MetricCard key={label} label={label} value={<Pnl usd={p?.usd ?? null} ofCost={p?.pct} />} />
                 ))}
               </div>
             )}
             <Card className='flex flex-col gap-4'>
               <div className='flex flex-wrap items-baseline justify-between gap-2'>
-                <CardLabel>
-                  @{t.handle}&apos;s {t.symbol} trades
-                </CardLabel>
-                <Muted>From 30 days before posting. {since} since posting.</Muted>
+                <div className='flex items-center gap-2'>
+                  <CardLabel>Trades</CardLabel>
+                  <InfoTip
+                    title='Trade PnL'
+                    summary={`Buys are valued at ${t.result ? 'the price at check' : "today's price"}. Sells are measured against the average buy price at posting.`}
+                    sections={[
+                      {
+                        title: 'Which trades',
+                        body: `Every ${t.symbol} swap by this wallet from 30 days before posting onward.`,
+                      },
+                      {
+                        title: 'Cost known',
+                        body: 'Only tokens with a known cost, from swaps or the ICO, are priced. The rest are never priced at zero.',
+                      },
+                    ]}
+                  />
+                </div>
+                <Muted>Since 30 days before posting</Muted>
               </div>
               {trades === null ? (
                 <Muted>Trades could not be loaded right now.</Muted>
               ) : rows.length === 0 ? (
-                <Muted>No swaps in the 30 days before posting or since.</Muted>
+                <Muted>No trades since 30 days before posting.</Muted>
               ) : (
                 <Table>
                   <thead>
@@ -415,9 +424,7 @@ export default async function ThesisPage({
                             </Badge>
                           </Td>
                           <Td>
-                            <Badge tone='neutral'>
-                              {Date.parse(tr.at) >= postedMs ? 'After posting' : 'Before posting'}
-                            </Badge>
+                            <Badge tone='neutral'>{Date.parse(tr.at) >= postedMs ? 'After' : 'Before'}</Badge>
                           </Td>
                           <Td className={num}>{amount(tr.amount)}</Td>
                           <Td className={num}>{usd(tr.priceUsd)}</Td>
@@ -442,12 +449,6 @@ export default async function ThesisPage({
                 <TextLink href={`/${slug}/theses/${t.id}?tab=trades&trades=all`} className='w-fit font-medium text-sm'>
                   Show all {trades.length} trades
                 </TextLink>
-              )}
-              {rows.length > 0 && (
-                <Muted>
-                  PnL: buys at the {t.result ? 'price at check' : 'current price'}, sells against the average buy price
-                  at posting.
-                </Muted>
               )}
             </Card>
           </>

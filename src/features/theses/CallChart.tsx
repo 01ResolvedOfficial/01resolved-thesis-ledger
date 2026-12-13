@@ -427,14 +427,10 @@ export function CallChart({
       <div ref={box} className='relative flex flex-1 font-open-sauce-one' style={{ minHeight: MIN_HEIGHT }}>
         {!(pick || action) && <div className='absolute top-0 right-0 z-10'>{expander}</div>}
         <div className='relative min-w-0 flex-1'>
-          {/* Absolute, so the chart fills the box's height without setting it. */}
-          <div className='absolute inset-0'>
+          {/* Absolute, so the chart fills the box's height without setting it. Labels may run past its edge. */}
+          <div className='absolute inset-0 [&_.recharts-surface]:overflow-visible'>
             <ResponsiveContainer width='100%' height='100%'>
-              <ComposedChart
-                data={data}
-                margin={{ top: TOP, right: 8, bottom: 0, left: 0 }}
-                style={{ overflow: 'visible' }}
-              >
+              <ComposedChart data={data} margin={{ top: TOP, right: 8, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id='nav-price-premium-gradient' x1='0' y1='0' x2='0' y2='1'>
                     <stop offset='0%' stopColor={C.premium} />
