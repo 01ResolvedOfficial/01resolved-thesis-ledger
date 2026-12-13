@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MarketDataAdapter } from '@/adapters/market-data';
 import type { Figure, ProjectDataAdapter } from '@/adapters/project-data';
 import { canonicalMessage, type SignedCall } from '@/lib/calls';
+import { PublishError } from '@/lib/errors';
 import { sha256HexBytes } from '@/lib/images';
-import { PublishError, publish, withScores } from '@/lib/ledger';
+import { publish, withScores } from '@/lib/ledger';
+import { RateLimitError } from '@/lib/rate-limit';
 import { getImage, getThesis, insertResult, listTheses } from '@/lib/theses';
 import { imageRef } from '@/lib/thesis-text';
 import { migrate } from '../scripts/migrate';
@@ -86,7 +88,11 @@ describe.skipIf(!url)('ledger on Postgres', () => {
   const status = (p: Promise<unknown>) =>
     p.then(
       () => 200,
-      (e: unknown) => (e instanceof PublishError ? e.status : Promise.reject(e))
+      (e: unknown) => {
+        if (e instanceof PublishError) return e.status;
+        if (e instanceof RateLimitError) return 429;
+        return Promise.reject(e);
+      }
     );
 
   // Tables refuse DELETE and TRUNCATE by design, so each case uses its own handle instead of cleaning up.
@@ -142,10 +148,22 @@ describe.skipIf(!url)('ledger on Postgres', () => {
     expect(await status(publish({ ...body, targetUsd: '0.4' }, deps))).toBe(401);
   });
 
-  it('rejects reusing a signature', async () => {
-    const body = await signed({ handle: 'replay' });
+  it('rejects reusing a signature without spending the wallet publish allowance', async () => {
+    const signer = await wallet();
+    const body = await signed({ handle: 'replay' }, signer);
     expect(await status(publish(body, deps))).toBe(200);
-    expect(await status(publish(body, deps))).toBe(409);
+    for (let i = 0; i < 4; i += 1) expect(await status(publish(body, deps))).toBe(409);
+    expect(await status(publish(await signed({ handle: 'replay', title: 'A distinct call' }, signer), deps))).toBe(200);
+  });
+
+  it('limits verified publishes per wallet per day', async () => {
+    const signer = await wallet();
+    for (let i = 0; i < 5; i += 1) {
+      expect(await status(publish(await signed({ handle: 'limited', title: `Limited call ${i}` }, signer), deps))).toBe(
+        200
+      );
+    }
+    expect(await status(publish(await signed({ handle: 'limited', title: 'Limited call 6' }, signer), deps))).toBe(429);
   });
 
   it('keeps a handle with the wallet that claimed it first', async () => {

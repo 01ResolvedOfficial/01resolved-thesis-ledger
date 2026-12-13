@@ -45,7 +45,7 @@ flowchart LR
 - **Adapters** (`src/adapters/`) are the only code that knows an external API. `market-data.ts` and `project-data.ts` define the interfaces. `coingecko.ts` and `resolved.ts` implement them, and `http.ts` adds caching, request dedup and 429 retry.
 - **Pure logic** (`src/lib/calls.ts`, `replay.ts`, `pnl.ts`, `days.ts`) does no I/O and never reads the clock.
 - **The ledger** (`src/lib/ledger.ts`) rebuilds the canonical message on the server, verifies the signature, fetches the position itself (it never trusts one the client sends) and stores everything in one insert.
-- **The database** (`db/migrations/001_init.sql`) has row triggers that refuse `UPDATE` and `DELETE` and statement triggers that refuse `TRUNCATE`, on every table.
+- **The database** (`db/migrations/001_init.sql`) has row triggers that refuse `UPDATE` and `DELETE` and statement triggers that refuse `TRUNCATE`, on every ledger table. The fixed-window rate-limit table is the only mutable table.
 
 ### What the wallet signs
 
@@ -118,6 +118,8 @@ The database tests need `TEST_DATABASE_URL` pointing at a database they are allo
 
 Responses are cached in memory (prices 10 minutes, trades 5 minutes), identical in-flight requests are shared, and a `429` waits for `retry-after` once before failing.
 
+The app also rate-limits abuse at its own edge, with fixed windows shared through Postgres: publishing is 6 requests per IP per hour and 5 verified publish attempts per wallet per day; position and figure previews allow 60 requests per IP per hour, and snapshots 120. Publish bodies are capped at 4 MiB, covering four maximum-size images plus the signed fields. Client addresses come from the unforgeable CloudFront viewer header or the Amplify/Cloudflare forwarding chain.
+
 ## Deploying under 01resolved.com
 
 The app runs standalone, e.g. at `thesis.01resolved.com`. Every route lives under `/[slug]/theses`, so the main site needs one rewrite:
@@ -135,7 +137,7 @@ Set `SITE_ORIGIN=https://thesis.01resolved.com` so link previews use absolute sn
 ## Known limits
 
 - CoinGecko doesn't document how its wallet PnL treats MetaDAO ICO claims. If it counts a claim as a buy, the ICO cost is counted twice. Wallets that only claimed show this most.
-- The table owner or a superuser can disable the triggers. In production, run the app as a separate role that owns nothing and has no `UPDATE`, `DELETE` or `TRUNCATE` grants.
+- The table owner or a superuser can disable the triggers. In production, run the app as a separate role that owns nothing and has no `UPDATE`, `DELETE` or `TRUNCATE` grants on the ledger tables; it needs those writes only on `rate_limit_windows`.
 - Trades and the last-trade date come from CoinGecko's on-chain trades endpoint, so only swaps are listed. Transfers are not trades.
 
 ## License
