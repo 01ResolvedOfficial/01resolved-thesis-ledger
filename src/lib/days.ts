@@ -14,3 +14,12 @@ export function dayStartMs(day: string): number {
 export const addDays = (day: string, n: number): string => dayOf(dayStartMs(day) + n * DAY_MS);
 
 export const daysBetween = (from: string, to: string): number => (dayStartMs(to) - dayStartMs(from)) / DAY_MS;
+
+/** Time left until `endMs` as "1D 11H 56M", as 01resolved.com's snapshots show it; "Ended" once past. */
+export function countdown(endMs: number, nowMs: number): string {
+  const minutes = Math.floor((endMs - nowMs) / 60_000);
+  if (minutes <= 0) return 'Ended';
+  const d = Math.floor(minutes / 1440);
+  const h = Math.floor((minutes % 1440) / 60);
+  return [d ? `${d}D` : '', h ? `${h}H` : '', `${minutes % 60}M`].filter(Boolean).join(' ');
+}

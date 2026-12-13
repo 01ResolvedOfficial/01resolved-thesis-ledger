@@ -25,6 +25,8 @@ export interface SnapshotData {
   readonly call: string;
   readonly target: string;
   readonly ends: string;
+  /** "1D 11H 56M" while open; null once checked. */
+  readonly endsIn: string | null;
   readonly posted: string;
   readonly priceAtPost: string;
   /** "Today" while open, "Scored at" once checked. */
@@ -41,316 +43,273 @@ export interface SnapshotData {
   readonly madeAt: string;
 }
 
-/** The mini chart's box inside the call card. */
-export const CHART = { width: 524, height: 300 } as const;
+/** The chart's box inside the result card. */
+export const CHART = { width: 412, height: 140 } as const;
 
 // 01Resolved brand blue, the page chart's call window.
 const BRAND = '#546bf5';
 
-// The page's data-green and data-red.
+// 01resolved.com's chart result colours.
 const TONE = { positive: '#31ba7c', negative: '#ff6477' } as const;
 
-// 01resolved.com's snapshot palette.
+// 01resolved.com's snapshot palette and its background overlay.
 const THEMES = {
   dark: {
     background: '#050505',
-    wash: 'linear-gradient(180deg, rgba(10,10,10,0.6) 0%, #000000 100%)',
+    overlay: 'linear-gradient(180deg, rgba(10,10,10,0.9) 0%, #000000 100%)',
     strong: '#fafafa',
     subtle: '#a3a3a3',
-    card: '#0a0a0a',
-    border: '#1f1f1f',
-    track: '#262626',
+    card: '#000000',
+    border: '#171717',
+    avatarBorder: '#171717',
   },
   light: {
     background: '#f8f8f6',
-    wash: 'linear-gradient(180deg, #ffffff 0%, rgba(248,248,246,0.9) 100%)',
-    strong: '#0a0a0a',
+    overlay: 'linear-gradient(180deg, #FFFFFF 0%, rgba(255,255,255,0.9) 100%)',
+    strong: '#0A0A0A',
     subtle: '#737373',
-    card: '#ffffff',
-    border: '#ececec',
-    track: '#f0f0f0',
+    card: '#FFFFFF',
+    border: '#F5F5F5',
+    avatarBorder: '#d4d4d4',
   },
 } as const;
 
-// Open stays amber only in its small pill, as 01resolved.com marks pending proposals; the target
-// itself turns green or red once the call is scored.
-const STATUS = {
-  open: { label: 'Open', color: '#f59e0b' },
-  hit: { label: 'Hit', color: '#06c384' },
-  missed: { label: 'Missed', color: '#e87070' },
+// 01resolved.com's proposal badges: Initiated's clock for an open call, Resolved's check once scored.
+const BADGE = {
+  open: { label: 'Open', color: '#F59E0B', dark: '#92400E', light: '#FDE68A' },
+  hit: { label: 'Hit', color: '#737373', dark: '#262626', light: '#E5E5E5' },
+  missed: { label: 'Missed', color: '#737373', dark: '#262626', light: '#E5E5E5' },
 } as const;
+
+const CLOCK =
+  'M6.788 0a6.788 6.788 0 1 1-.002 13.576A6.788 6.788 0 0 1 6.788 0m0 1.5a5.288 5.288 0 1 0 0 10.577 5.288 5.288 0 0 0 0-10.577m0 .915a.75.75 0 0 1 .75.75v3.16l2 1a.75.75 0 0 1-.67 1.341L6.451 7.459a.75.75 0 0 1-.415-.67V3.164a.75.75 0 0 1 .75-.75';
+const CHECK =
+  'M5.731.083a6.8 6.8 0 0 1 4.448.825.75.75 0 0 1-.749 1.3 5.289 5.289 0 0 0-6.933 7.67 5.29 5.29 0 0 0 8.984-.656 5.3 5.3 0 0 0 .488-3.49.75.75 0 0 1 1.47-.3 6.79 6.79 0 0 1-3.93 7.574A6.788 6.788 0 1 1 5.732.083m6.563 1.345a.75.75 0 0 1 1.06 1.061L7.317 8.527a.75.75 0 0 1-1.06 0L4.445 6.716a.75.75 0 0 1 1.06-1.061l1.28 1.28z';
 
 const row: CSSProperties = { display: 'flex', alignItems: 'center' };
 const col: CSSProperties = { display: 'flex', flexDirection: 'column' };
+const nowrap: CSSProperties = { whiteSpace: 'nowrap' };
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: SnapshotTheme }) {
   const c = THEMES[theme];
-  const s = STATUS[data.status];
-  const pill: CSSProperties = {
-    ...row,
-    gap: 7,
-    padding: '5px 12px',
-    borderRadius: 999,
-    border: `1px solid ${c.border}`,
-    fontSize: 15,
-    fontWeight: 500,
-  };
-  const figure = (label: string, value: string, color: string = c.strong) => (
-    <div style={{ ...col, gap: 6, flex: 1 }}>
-      <span style={{ fontSize: 14, color: c.subtle }}>{label}</span>
-      <span style={{ fontSize: 24, fontWeight: 500, color }}>{value}</span>
-    </div>
-  );
+  const b = BADGE[data.status];
+  const result = data.status === 'hit' ? TONE.positive : data.status === 'missed' ? TONE.negative : c.strong;
   const ch = data.chart;
-  // Where the target sits, so its label rides on the dashed line.
-  const targetTop = ch ? Math.min(Math.max(ch.targetY - 30, 0), CHART.height - 26) : 0;
+  const stats: readonly (readonly [string, string, string?])[][] = [
+    [
+      ['Price at posting', data.priceAtPost],
+      [data.nowLabel, data.now],
+      ['To target', data.fromTarget ?? '—'],
+    ],
+    [
+      ['Past odds', data.pastOdds],
+      data.accuracy
+        ? ['Accuracy', data.accuracy.share, data.accuracy.tone === 'neutral' ? undefined : TONE[data.accuracy.tone]]
+        : ['Accuracy', 'New caller', TONE.positive],
+      ['Author', `@${clip(data.handle, 14)}`],
+    ],
+  ];
 
   return (
     <div
       style={{
         ...col,
+        position: 'relative',
         width: SNAPSHOT_WIDTH,
         height: SNAPSHOT_HEIGHT,
-        padding: '34px 44px 28px',
-        justifyContent: 'space-between',
+        padding: '24px 16px 14px',
         fontFamily: 'Open Sauce One',
         color: c.strong,
         backgroundColor: c.background,
-        backgroundImage: c.wash,
       }}
     >
-      {/* Header: the brand left, what this is and when it was made right. */}
-      <div style={{ ...row, justifyContent: 'space-between' }}>
-        <div style={{ ...row, gap: 12 }}>
-          {/* biome-ignore lint/a11y/noSvgWithoutTitle: drawn into a PNG by next/og; the image carries its alt text */}
-          <svg width={18} height={36} viewBox='0 0 25 50' fill='none'>
-            <path fill={c.strong} d={MARK_PATH} />
-          </svg>
-          {/* biome-ignore lint/a11y/noSvgWithoutTitle: drawn into a PNG by next/og; the image carries its alt text */}
-          <svg width={148} height={19} viewBox='0 0 124 16' fill='none'>
-            <path fill={c.strong} d={WORDMARK_PATH} />
-          </svg>
-        </div>
-        <div style={{ ...col, alignItems: 'flex-end', gap: 4 }}>
-          <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: 0.4 }}>THESIS SNAPSHOT</span>
-          <span style={{ fontSize: 13, color: c.subtle }}>{data.madeAt}</span>
-        </div>
-      </div>
+      <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundImage: c.overlay }} />
 
-      <div style={{ ...row, alignItems: 'stretch', gap: 40 }}>
-        {/* The thesis: who called what, and where it stands. */}
-        <div style={{ ...col, width: 520, justifyContent: 'space-between' }}>
-          <div style={{ ...col, gap: 14 }}>
-            <div style={{ ...row, gap: 10 }}>
-              {data.imageUrl ? (
-                // biome-ignore lint/performance/noImgElement: drawn by next/og, not the browser
-                <img src={data.imageUrl} width={32} height={32} alt='' style={{ borderRadius: 8 }} />
-              ) : (
-                // As 01resolved.com's snapshots do for a logo they cannot draw: its first letter.
+      <div style={{ ...col, position: 'relative', flex: 1, justifyContent: 'space-between' }}>
+        {/* 01resolved.com's snapshot header. */}
+        <div style={{ ...row, justifyContent: 'space-between', padding: 8 }}>
+          <div style={{ ...row, gap: 16 }}>
+            {/* biome-ignore lint/a11y/noSvgWithoutTitle: drawn into a PNG by next/og; the image carries its alt text */}
+            <svg width={25} height={50} viewBox='0 0 25 50' fill='none'>
+              <path fill={c.strong} d={MARK_PATH} />
+            </svg>
+            {/* biome-ignore lint/a11y/noSvgWithoutTitle: drawn into a PNG by next/og; the image carries its alt text */}
+            <svg width={172} height={22} viewBox='0 0 124 16' fill='none'>
+              <path fill={c.strong} d={WORDMARK_PATH} />
+            </svg>
+          </div>
+          <div style={{ ...col, alignItems: 'flex-end', gap: 8 }}>
+            <span style={{ ...nowrap, fontSize: 20, fontWeight: 600, lineHeight: 1 }}>THESIS SNAPSHOT</span>
+            <span style={{ ...nowrap, fontSize: 12, fontWeight: 500, lineHeight: 1, color: c.subtle }}>
+              {data.madeAt}
+            </span>
+          </div>
+        </div>
+
+        <div style={{ ...row, alignItems: 'stretch', justifyContent: 'space-between' }}>
+          {/* The hero: project, title, status and the figures, as on a proposal snapshot. */}
+          <div style={{ ...col, flex: 2, minWidth: 0, justifyContent: 'center', gap: 16 }}>
+            <div style={{ ...col, gap: 16, padding: 24 }}>
+              <div style={{ ...row, gap: 12 }}>
                 <div
                   style={{
                     ...row,
                     justifyContent: 'center',
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     borderRadius: 8,
-                    backgroundColor: BRAND,
-                    color: '#ffffff',
-                    fontSize: 16,
-                    fontWeight: 600,
+                    border: `1px solid ${c.avatarBorder}`,
+                    overflow: 'hidden',
                   }}
                 >
-                  {data.projectName.charAt(0).toUpperCase()}
+                  {data.imageUrl ? (
+                    // biome-ignore lint/performance/noImgElement: drawn by next/og, not the browser
+                    <img src={data.imageUrl} width={36} height={36} alt='' style={{ objectFit: 'contain' }} />
+                  ) : (
+                    <div
+                      style={{
+                        ...row,
+                        justifyContent: 'center',
+                        width: 28,
+                        height: 28,
+                        borderRadius: 6,
+                        backgroundColor: '#6f7dff',
+                        color: '#050505',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {data.projectName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                 </div>
-              )}
-              <span style={{ fontSize: 20, fontWeight: 500 }}>{data.projectName}</span>
-              <span
-                style={{
-                  fontSize: 13,
-                  fontWeight: 500,
-                  color: c.subtle,
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  border: `1px solid ${c.border}`,
-                }}
-              >
-                {data.symbol}
-              </span>
-            </div>
-            <span style={{ fontSize: 40, fontWeight: 500, lineHeight: 1.12, letterSpacing: -0.5 }}>
-              {clip(data.title, 56)}
-            </span>
-            <div style={{ ...row, gap: 12 }}>
-              <div style={{ ...pill, color: s.color }}>
-                <div style={{ width: 8, height: 8, borderRadius: 8, backgroundColor: s.color }} />
-                {s.label}
-              </div>
-              <span style={{ fontSize: 17, color: c.subtle }}>by</span>
-              <span style={{ fontSize: 17, fontWeight: 500, marginLeft: -6 }}>{`@${clip(data.handle, 20)}`}</span>
-              {data.accuracy ? (
-                <div style={{ ...pill, color: c.subtle }}>
-                  Accuracy
-                  <span style={{ color: data.accuracy.tone === 'neutral' ? c.strong : TONE[data.accuracy.tone] }}>
-                    {data.accuracy.share}
+                <div style={{ ...row, gap: 8 }}>
+                  <span style={{ ...nowrap, fontSize: 20, fontWeight: 600, lineHeight: 1 }}>{data.projectName}</span>
+                  <span style={{ ...nowrap, fontSize: 16, fontWeight: 500, lineHeight: 1, color: c.subtle }}>
+                    {clip(data.symbol, 10)}
                   </span>
                 </div>
-              ) : (
-                // The page's New caller badge.
-                <div style={{ ...pill, borderRadius: 6, color: TONE.positive }}>
-                  {/* biome-ignore lint/a11y/noSvgWithoutTitle: decorative, next to its label */}
-                  <svg
-                    width={16}
-                    height={16}
-                    viewBox='0 0 24 24'
-                    fill='none'
-                    stroke={TONE.positive}
-                    strokeWidth={2}
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                  >
-                    <path d='M14 9.536V7a4 4 0 0 1 4-4h1.5a.5.5 0 0 1 .5.5V5a4 4 0 0 1-4 4 4 4 0 0 0-4 4c0 2 1 3 1 5a5 5 0 0 1-1 3' />
-                    <path d='M4 9a5 5 0 0 1 8 4 5 5 0 0 1-8-4' />
-                    <path d='M5 21h14' />
-                  </svg>
-                  New caller
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* The call itself, as one sentence with the target in large. */}
-          <div style={{ ...col, gap: 4 }}>
-            <span style={{ fontSize: 18, color: c.subtle }}>{data.call}</span>
-            <div style={{ ...row, alignItems: 'baseline', gap: 14 }}>
-              <span
-                style={{
-                  fontSize: 60,
-                  fontWeight: 500,
-                  lineHeight: 1,
-                  letterSpacing: -1.5,
-                  color: data.status === 'open' ? c.strong : s.color,
-                }}
-              >
-                {data.target}
-              </span>
-              <span style={{ fontSize: 20, color: c.subtle }}>{`by ${data.ends}`}</span>
-            </div>
-          </div>
-
-          <div style={{ ...row, gap: 16, paddingTop: 18, borderTop: `1px solid ${c.border}` }}>
-            {figure('Posted at', data.priceAtPost)}
-            {figure(data.nowLabel, data.now)}
-            {data.fromTarget !== null && figure('To target', data.fromTarget)}
-            {figure('Past odds', data.pastOdds)}
-          </div>
-        </div>
-
-        {/* The price, with the call's window shaded and the target dashed across it. */}
-        <div
-          style={{
-            ...col,
-            flex: 1,
-            gap: 14,
-            padding: 22,
-            borderRadius: 16,
-            border: `1px solid ${c.border}`,
-            backgroundColor: c.card,
-          }}
-        >
-          <span style={{ fontSize: 15, color: c.subtle }}>{`${data.symbol} price since ${data.chartFrom}`}</span>
-          {ch ? (
-            <div style={{ display: 'flex', position: 'relative', width: CHART.width, height: CHART.height }}>
-              {/* biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the labels around it */}
-              <svg width={CHART.width} height={CHART.height} viewBox={`0 0 ${CHART.width} ${CHART.height}`}>
-                <defs>
-                  <linearGradient id='fade' x1='0' y1='0' x2='0' y2='1'>
-                    <stop offset='0%' stopColor={BRAND} stopOpacity={0.28} />
-                    <stop offset='100%' stopColor={BRAND} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <rect
-                  x={ch.startX}
-                  y={0}
-                  width={Math.max(ch.endX - ch.startX, 2)}
-                  height={CHART.height}
-                  fill={c.strong}
-                  fillOpacity={0.04}
-                />
-                <line x1={ch.startX} y1={0} x2={ch.startX} y2={CHART.height} stroke={c.border} strokeWidth={1.5} />
-                <line x1={ch.endX} y1={0} x2={ch.endX} y2={CHART.height} stroke={c.border} strokeWidth={1.5} />
-                <path d={ch.area} fill='url(#fade)' />
-                <path d={ch.line} fill='none' stroke={BRAND} strokeWidth={2.5} strokeLinejoin='round' />
-                <line
-                  x1={0}
-                  y1={ch.targetY}
-                  x2={CHART.width}
-                  y2={ch.targetY}
-                  stroke={TONE.positive}
-                  strokeWidth={1.5}
-                  strokeDasharray='6 5'
-                />
-                <circle cx={ch.postedX} cy={ch.postedY} r={5} fill={c.card} stroke={BRAND} strokeWidth={2.5} />
-                <circle cx={ch.lastX} cy={ch.lastY} r={5} fill={BRAND} />
-              </svg>
-              <div
-                style={{
-                  ...row,
-                  position: 'absolute',
-                  right: 0,
-                  top: targetTop,
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  backgroundColor: TONE.positive,
-                  color: '#ffffff',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                {`Target ${data.target}`}
               </div>
-              {/* Today's price beside its dot, and Posted at its own when the two are apart. */}
-              <div
-                style={{
-                  ...row,
-                  position: 'absolute',
-                  left: Math.min(ch.lastX + 10, CHART.width - 84),
-                  top: Math.min(Math.max(ch.lastY - 12, 0), CHART.height - 24),
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  backgroundColor: BRAND,
-                  color: '#ffffff',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                {data.now}
-              </div>
-              {ch.lastX - ch.postedX > 90 && (
+              <span style={{ fontSize: 36, fontWeight: 600, lineHeight: 1.25 }}>{clip(data.title, 64)}</span>
+              <div style={{ ...row, gap: 12 }}>
                 <div
                   style={{
-                    position: 'absolute',
-                    left: Math.max(ch.postedX - 24, 0),
-                    top: ch.postedY > 40 ? ch.postedY - 30 : ch.postedY + 12,
-                    fontSize: 13,
-                    color: c.subtle,
+                    ...row,
+                    ...nowrap,
+                    gap: 6,
+                    padding: '3px 8px',
+                    borderRadius: 8,
+                    border: `1px solid ${theme === 'dark' ? b.dark : b.light}`,
+                    fontSize: 16,
+                    fontWeight: 500,
+                    lineHeight: 1,
+                    color: b.color,
                   }}
                 >
-                  Posted
+                  {/* biome-ignore lint/a11y/noSvgWithoutTitle: decorative, next to its label */}
+                  <svg width={14} height={14} viewBox='0 0 14 14' fill='none'>
+                    <path fill={b.color} d={data.status === 'open' ? CLOCK : CHECK} />
+                  </svg>
+                  {b.label}
                 </div>
+                {data.endsIn && (
+                  <div style={{ ...row, gap: 12 }}>
+                    <span style={{ ...nowrap, fontSize: 16, fontWeight: 500, color: c.subtle }}>Ends in</span>
+                    <span style={{ ...nowrap, fontSize: 16, fontWeight: 600 }}>{data.endsIn}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ ...col, gap: 20, padding: 24 }}>
+              {stats.map((line) => (
+                <div key={line[0]?.[0]} style={{ display: 'flex', gap: 12 }}>
+                  {line.map(([label, value, color]) => (
+                    <div key={label} style={{ ...col, gap: 8, width: 150 }}>
+                      <span style={{ ...nowrap, fontSize: 14, lineHeight: 1, color: c.subtle }}>{label}</span>
+                      <span
+                        style={{ ...nowrap, fontSize: 18, fontWeight: 500, lineHeight: 1, color: color ?? c.strong }}
+                      >
+                        {value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* The result card: the call, then the price against it. */}
+          <div
+            style={{
+              ...col,
+              justifyContent: 'center',
+              width: 460,
+              flexShrink: 0,
+              borderRadius: 8,
+              border: `1px solid ${c.border}`,
+              backgroundColor: c.card,
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ ...col, gap: 8, padding: 24 }}>
+              <span style={{ ...nowrap, fontSize: 24, fontWeight: 500, lineHeight: 1, color: c.subtle }}>
+                {data.call}
+              </span>
+              <span style={{ ...nowrap, fontSize: 68, fontWeight: 600, lineHeight: 1, color: result }}>
+                {data.target}
+              </span>
+              <span style={{ ...nowrap, fontSize: 16, fontWeight: 500, lineHeight: 1, color: c.subtle }}>
+                {`by ${data.ends}`}
+              </span>
+            </div>
+            <div style={{ display: 'flex', height: 1, width: '100%', backgroundColor: c.border }} />
+            <div style={{ ...col, gap: 12, padding: 24 }}>
+              <span style={{ ...nowrap, display: 'flex', justifyContent: 'flex-end', fontSize: 16, color: c.subtle }}>
+                {`Since ${data.chartFrom}`}
+              </span>
+              {ch ? (
+                // The page chart in small: the call's window shaded, the target dashed.
+                // biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the card around it
+                <svg width={CHART.width} height={CHART.height} viewBox={`0 0 ${CHART.width} ${CHART.height}`}>
+                  <defs>
+                    <linearGradient id='fade' x1='0' y1='0' x2='0' y2='1'>
+                      <stop offset='0%' stopColor={BRAND} stopOpacity={0.25} />
+                      <stop offset='100%' stopColor={BRAND} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <rect
+                    x={ch.startX}
+                    y={0}
+                    width={Math.max(ch.endX - ch.startX, 2)}
+                    height={CHART.height}
+                    fill={BRAND}
+                    fillOpacity={0.08}
+                  />
+                  <path d={ch.area} fill='url(#fade)' />
+                  <path d={ch.line} fill='none' stroke={BRAND} strokeWidth={2} strokeLinejoin='round' />
+                  <line
+                    x1={0}
+                    y1={ch.targetY}
+                    x2={CHART.width}
+                    y2={ch.targetY}
+                    stroke={TONE.positive}
+                    strokeWidth={1.5}
+                    strokeDasharray='5 4'
+                  />
+                  <circle cx={ch.lastX} cy={ch.lastY} r={4} fill={BRAND} />
+                </svg>
+              ) : (
+                <span style={{ fontSize: 16, color: c.subtle }}>No price history</span>
               )}
             </div>
-          ) : (
-            <div style={{ ...row, flex: 1, justifyContent: 'center', fontSize: 15, color: c.subtle }}>
-              Price history is not available
-            </div>
-          )}
+          </div>
         </div>
-      </div>
 
-      <div style={{ ...row, justifyContent: 'space-between', fontSize: 13, color: c.subtle }}>
-        <span>{`${data.projectName} on 01Resolved`}</span>
-        <span>Signed by the author&apos;s wallet. Scored on the CoinGecko price at 00:00 UTC.</span>
+        <span style={{ ...nowrap, fontSize: 14, lineHeight: 1, color: c.subtle }}>
+          {`${clip(data.projectName, 40)} Thesis Snapshot`}
+        </span>
       </div>
     </div>
   );

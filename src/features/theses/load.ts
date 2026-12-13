@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import sharp from 'sharp';
 import { requiredMove } from '@/lib/calls';
-import { DAY_MS, dayOf, dayStartMs, daysBetween } from '@/lib/days';
+import { countdown, DAY_MS, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
 import { withScores } from '@/lib/ledger';
 import { replayWindows } from '@/lib/replay';
@@ -109,6 +109,7 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
     call: `${t.symbol} ${conditionText(t.condition)}`,
     target: targetText(t.targetUsd),
     ends: date(t.checkDate),
+    endsIn: t.result ? null : countdown(endMs, Date.now()),
     posted: date(t.postedAt),
     priceAtPost: usd(t.priceAtPost),
     nowLabel: t.result ? 'Scored at' : 'Today',
