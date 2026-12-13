@@ -247,10 +247,18 @@ export const Td = ({ className, ...props }: ComponentProps<'td'>) => (
 export const num = 'text-right tabular-nums';
 
 /** A label on the left and its value flush right, as on the Write page. */
-export function StatRow({ label, children }: { label: string; children: ReactNode }) {
+export function StatRow({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <div className='flex items-baseline justify-between gap-4'>
-      <p className={cn(TEXT, 'shrink-0 text-general-muted-foreground text-sm leading-normal')}>{label}</p>
+      <p
+        className={cn(
+          TEXT,
+          'flex shrink-0 items-center gap-2 self-center text-general-muted-foreground text-sm leading-normal [&_svg]:size-3.5'
+        )}
+      >
+        {icon}
+        {label}
+      </p>
       <div
         className={cn(
           TEXT,

@@ -1,3 +1,4 @@
+import { CalendarCheck, Coins, History, Radio, Receipt, Target, Wallet } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
 import {
@@ -11,10 +12,9 @@ import {
   stamp,
   target as targetText,
   usd,
-  usdCompact,
 } from '@/features/theses/format';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
-import { HitRate, Pnl, ResultBadge, StanceTag } from '@/features/theses/parts';
+import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
 import { ThesisText } from '@/features/theses/ThesisText';
 import {
   BackLink,
@@ -24,29 +24,26 @@ import {
   Muted,
   num,
   Rule,
-  SectionTitle,
   StatRow,
   Table,
   Td,
   TextLink,
   Th,
   Tr,
-  toneOf,
   toneText,
 } from '@/features/theses/ui';
 import { requiredMove } from '@/lib/calls';
 import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
-import { exitCost } from '@/lib/exit';
-import { livePosition } from '@/lib/ledger';
-import { pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
-import { marketData, projectData } from '@/lib/services';
+import { marketData } from '@/lib/services';
 import { getThesis, hitRecords } from '@/lib/theses';
 
 const TRADE_ROWS = 4;
 const TEXT = 'font-open-sauce-one leading-normal';
 
+// A posted thesis is a signed record, frozen at posting. Only today's price is live: it moves
+// the chart, the progress bar and Needs until the check date.
 export default async function ThesisPage({
   params,
   searchParams,
@@ -59,18 +56,14 @@ export default async function ThesisPage({
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
-  const [[t], chart, prices, live, trades, records, pool] = await Promise.all([
+  const [[t], chart, prices, trades, records] = await Promise.all([
     scored([found]),
     chartPoints(slug, found.mint, spot?.usd ?? null),
     marketData().dailyPrices(found.mint),
-    livePosition({ market: marketData(), projects: projectData() }, found.wallet, slug, found.mint).catch(() => null),
     marketData()
       .walletTrades(found.wallet, found.mint, addDays(dayOf(Date.parse(found.postedAt)), -30))
       .catch(() => null),
     hitRecords(db(), [found.wallet]),
-    marketData()
-      .liquidity(found.mint)
-      .catch(() => null),
   ]);
   if (!t) notFound();
 
@@ -78,45 +71,81 @@ export default async function ThesisPage({
   const postedMs = Date.parse(t.postedAt);
   const horizon = daysBetween(dayOf(postedMs), t.checkDate);
   const replay = replayWindows(prices, t.condition, target / t.priceAtPost, horizon);
-  const ifHit = live ? pnlAt(live.position, target) : null;
   const record = records.get(t.wallet);
   const since = trades?.filter((tr) => Date.parse(tr.at) >= postedMs).length ?? 0;
   const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
-  const move = requiredMove(spot?.usd ?? t.priceAtPost, target);
-  const exit = pool && live ? exitCost(live.position.valueUsd, pool.reserveUsd, pool.volume24hUsd) : null;
+
+  // Where the price stands between posting and target: today's while open, the scored one after.
+  const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
+  const progress = now === null ? 0 : Math.min(1, Math.max(0, (now - t.priceAtPost) / (target - t.priceAtPost)));
+  const tone = t.result ? (t.result.result === 'hit' ? 'positive' : 'negative') : 'pending';
+  const verdict = t.result ? (t.result.result === 'hit' ? 'Hit' : 'Missed') : 'Open';
+
+  // What the author stood to make if the call hits, on the part of the holding with a known cost.
+  const known = t.holdingAtPost > 0 && t.avgBuyAtPost !== null && t.costKnownAtPost > 0;
+  const atTarget =
+    known && t.avgBuyAtPost !== null
+      ? {
+          usd: t.holdingAtPost * t.costKnownAtPost * (target - t.avgBuyAtPost),
+          pct: target / t.avgBuyAtPost - 1,
+        }
+      : null;
 
   return (
     <div className='space-y-6 py-4 md:py-6'>
       <BackLink href={`/${slug}/theses`} />
-      <div className='flex w-full flex-1 flex-col gap-3'>
-        <div className='flex flex-wrap items-center gap-3'>
-          <SectionTitle>{t.title}</SectionTitle>
-          <ResultBadge thesis={t} />
-          <StanceTag thesis={t} />
+
+      <div className='flex flex-col gap-3'>
+        <h2 className={cn(TEXT, 'font-medium text-general-foreground text-xl md:text-2xl')}>{t.title}</h2>
+        <div className={cn(TEXT, 'flex flex-wrap items-center gap-x-4 gap-y-1 text-xs')}>
+          <span className='text-general-muted-foreground'>
+            By{' '}
+            <TextLink href={`/${slug}/theses/author/${t.handle}`} className='font-medium text-general-foreground'>
+              @{t.handle}
+            </TextLink>
+            {record && record.checked > 0 && `, ${record.hits} of ${record.checked} calls hit`}
+          </span>
+          <span className='text-general-muted-foreground'>
+            Posted <span className='font-medium text-general-foreground'>{stamp(t.postedAt)}</span>
+          </span>
+          <span className='text-general-muted-foreground'>
+            Check <span className='font-medium text-general-foreground'>{date(t.checkDate)}, 00:00 UTC</span>
+          </span>
         </div>
-        <div className={cn(TEXT, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-general-muted-foreground text-xs')}>
-          <TextLink href={`/${slug}/theses/author/${t.handle}`} className='font-medium text-general-foreground text-sm'>
-            @{t.handle}
-          </TextLink>
-          {record && record.checked > 0 && (
-            <span>
-              {record.hits} of {record.checked} hit
-            </span>
-          )}
-          <span>Posted {date(t.postedAt)}</span>
-          {t.proposal && (
+        {t.proposal && (
+          <div className='flex flex-wrap items-center gap-2'>
+            <StanceTag thesis={t} />
             <a
               href={`https://01resolved.com/${slug}/proposals/${t.proposal.publicKey}`}
-              className='text-general-hyperlink underline-offset-2 hover:underline'
+              className={cn(TEXT, 'text-general-hyperlink text-xs underline-offset-2 hover:underline')}
             >
               On proposal: {t.proposal.title}
             </a>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className='grid grid-cols-1 gap-4 lg:grid-cols-10'>
-        <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-7'>
+        <div className='col-span-1 flex flex-col gap-4 lg:col-span-7'>
+          <Card className='flex flex-col gap-4'>
+            <ThesisText
+              body={t.body}
+              imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
+              vars={Object.fromEntries(
+                (t.figures?.values ?? []).map((f) => [
+                  f.id,
+                  { label: f.label, value: figure(f), note: `${f.label} at posting: ${figure(f)}` },
+                ])
+              )}
+            />
+            {t.figures && (
+              <>
+                <Rule />
+                <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>
+              </>
+            )}
+          </Card>
+
           <Card>
             <CallChart
               chart={chart}
@@ -128,34 +157,9 @@ export default async function ThesisPage({
             />
           </Card>
 
-          <Card className='flex flex-col gap-2'>
-            <CardLabel>Why</CardLabel>
-            <ThesisText
-              body={t.body}
-              imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
-              vars={Object.fromEntries(
-                (t.figures?.values ?? []).map((f) => [
-                  f.id,
-                  { label: f.label, value: figure(f), note: `${f.label} at posting: ${figure(f)}` },
-                ])
-              )}
-            />
-            {t.figures && <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>}
-          </Card>
-
-          <Card className='flex flex-col gap-4'>
-            <div className='flex flex-wrap items-baseline justify-between gap-2'>
+          {rows.length > 0 && (
+            <Card className='flex flex-col gap-4'>
               <CardLabel>Author&apos;s trades in {t.symbol}</CardLabel>
-              <Muted>
-                {trades === null
-                  ? 'Trades could not be loaded right now'
-                  : since === 0
-                    ? 'None since the thesis was posted'
-                    : `${since} since the thesis was posted`}
-              </Muted>
-            </div>
-            {trades !== null && trades.length === 0 && <Muted>No swaps in the 30 days before posting or since.</Muted>}
-            {rows.length > 0 && (
               <Table>
                 <thead>
                   <tr>
@@ -188,42 +192,65 @@ export default async function ThesisPage({
                   ))}
                 </tbody>
               </Table>
-            )}
-            {trades && trades.length > TRADE_ROWS && !allTrades && (
-              <TextLink href={`/${slug}/theses/${t.id}?trades=all`} className='w-fit font-medium text-sm'>
-                Show all {trades.length} trades
-              </TextLink>
-            )}
-          </Card>
+              {trades && trades.length > TRADE_ROWS && !allTrades && (
+                <TextLink href={`/${slug}/theses/${t.id}?trades=all`} className='w-fit font-medium text-sm'>
+                  Show all {trades.length} trades
+                </TextLink>
+              )}
+            </Card>
+          )}
         </div>
 
-        <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-3'>
-          <Card className='flex flex-col gap-3'>
-            <CardLabel>Call</CardLabel>
-            <p className={cn(TEXT, 'font-semibold text-base text-general-foreground')}>
-              Price {conditionText(t.condition)} {targetText(t.targetUsd)} on {date(t.checkDate)}
+        <div className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
+          <Card className='flex flex-col gap-4'>
+            <div className='flex items-baseline justify-between gap-3'>
+              <p className={cn(TEXT, 'font-medium text-lg', toneText[tone])}>{verdict}</p>
+              <Muted>{t.result ? `Checked ${date(t.checkDate)}` : `Checks ${date(t.checkDate)}`}</Muted>
+            </div>
+            <p className={cn(TEXT, 'font-medium text-base text-general-foreground')}>
+              {t.symbol} {conditionText(t.condition)} {targetText(t.targetUsd)}
             </p>
-            <div className='flex flex-col gap-2'>
-              <StatRow label='Posted at'>{usd(t.priceAtPost)}</StatRow>
+            <div className='flex flex-col gap-1.5'>
+              <div className={cn(TEXT, 'flex justify-between text-general-muted-foreground text-xs')}>
+                <span>Posted {usd(t.priceAtPost)}</span>
+                <span>Target {targetText(t.targetUsd)}</span>
+              </div>
+              <div className='h-2 w-full overflow-hidden rounded-full bg-general-unofficial-accent-2'>
+                <div
+                  className={cn(
+                    'h-full rounded-full',
+                    tone === 'positive'
+                      ? 'bg-semantic-success-foreground'
+                      : tone === 'negative'
+                        ? 'bg-semantic-error-foreground'
+                        : 'bg-general-foreground'
+                  )}
+                  style={{ width: `${progress * 100}%` }}
+                />
+              </div>
+              <p className={cn(TEXT, 'text-center text-general-muted-foreground text-xs')}>
+                {t.result
+                  ? `Scored at ${usd(t.result.priceAtCheck)}`
+                  : now === null
+                    ? 'Today’s price is not available'
+                    : `Needs ${pct(requiredMove(now, target), true)} from today`}
+              </p>
+            </div>
+            <Rule />
+            <div className='flex flex-col gap-2.5'>
               {t.result ? (
-                <>
-                  <StatRow label='Price at check'>{usd(t.result.priceAtCheck)}</StatRow>
-                  <StatRow label='Result'>
-                    <span className={toneText[t.result.result === 'hit' ? 'positive' : 'negative']}>
-                      {t.result.result === 'hit' ? 'Hit' : 'Missed'}
-                    </span>
-                  </StatRow>
-                </>
+                <StatRow label='Price at check' icon={<CalendarCheck />}>
+                  {usd(t.result.priceAtCheck)}
+                </StatRow>
               ) : (
-                <>
-                  <StatRow label='Today'>{spot ? usd(spot.usd) : '—'}</StatRow>
-                  <StatRow label='Needs'>
-                    <span className={toneText[toneOf(move)]}>{pct(move, true)}</span>
-                  </StatRow>
-                </>
+                <StatRow label='Today' icon={<Radio />}>
+                  <span className='inline-flex items-center gap-1.5'>
+                    <span className='size-1.5 animate-pulse rounded-full bg-semantic-success-foreground' />
+                    {spot ? usd(spot.usd) : '—'}
+                  </span>
+                </StatRow>
               )}
-              <StatRow label='Scored on'>{date(t.checkDate)}, 00:00 UTC</StatRow>
-              <StatRow label='Hit rate'>
+              <StatRow label='Hit rate' icon={<History />}>
                 <HitRate
                   slug={slug}
                   condition={t.condition}
@@ -237,84 +264,47 @@ export default async function ThesisPage({
             </div>
           </Card>
 
-          <Card className='flex flex-col gap-4'>
-            <CardLabel>Author&apos;s position</CardLabel>
-            {live ? (
-              <div className='flex flex-col items-stretch justify-start gap-2'>
-                <StatRow label='Amount'>
-                  {amount(live.position.holding)} {t.symbol}
-                </StatRow>
-                <StatRow label='Value'>{usd(live.position.valueUsd)}</StatRow>
-                <StatRow label='Cost known for'>{share(live.position.costKnown)} of holding</StatRow>
-                <StatRow label='Avg. Price'>
-                  {live.position.avgBuyUsd === null ? '—' : usd(live.position.avgBuyUsd)}
-                </StatRow>
-                <StatRow label='Unrealised PnL'>
-                  <Pnl usd={live.position.unrealisedUsd} />
-                </StatRow>
-                <StatRow label='PnL at Target'>
-                  <Pnl usd={ifHit?.usd ?? null} ofCost={ifHit?.pct} />
-                </StatRow>
-                <StatRow label='Last trade'>{trades?.[0] ? date(trades[0].at) : '—'}</StatRow>
-              </div>
-            ) : (
-              <Muted>Position could not be loaded right now.</Muted>
-            )}
-            <div className='flex flex-col gap-2'>
-              <StatRow label='Held at posting'>
+          <Card className='flex flex-col gap-3'>
+            <CardLabel>Author at posting</CardLabel>
+            <div className='flex flex-col gap-2.5'>
+              <StatRow label='Held' icon={<Coins />}>
                 {amount(t.holdingAtPost)} {t.symbol}
               </StatRow>
-              <StatRow label='Cost known at posting'>{share(t.costKnownAtPost)} of holding</StatRow>
-            </div>
-            <Rule />
-            <Muted>Balance from Solana. Cost from CoinGecko trades signed by this wallet.</Muted>
-          </Card>
-
-          {pool && (
-            <Card className='flex flex-col gap-4'>
-              <CardLabel>Cost to exit</CardLabel>
-              <div className='flex flex-col gap-2'>
-                <StatRow label={`${pool.dex} pool depth`}>{usdCompact(pool.reserveUsd)}</StatRow>
-                {exit && (
-                  <>
-                    <StatRow label='Proceeds if sold at once'>{usdCompact(exit.proceedsUsd)}</StatRow>
-                    <StatRow label='Price impact'>
-                      <span className={toneText[toneOf(exit.impactPct)]}>{pct(exit.impactPct, true, 2)}</span>
-                    </StatRow>
-                  </>
-                )}
-                <StatRow label='24h volume'>{usdCompact(pool.volume24hUsd)}</StatRow>
-                {exit && (
-                  <StatRow label='Position in days of volume'>
-                    {exit.daysOfVolume === null ? '—' : exit.daysOfVolume.toFixed(1)}
+              {t.holdingAtPost > 0 && (
+                <>
+                  <StatRow label='Avg. buy price' icon={<Receipt />}>
+                    {t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)}
                   </StatRow>
-                )}
-              </div>
-              <Rule />
-              <Muted>
-                {exit
-                  ? 'Estimate for a constant-product pool, from CoinGecko pool reserves.'
-                  : `The author holds no ${t.symbol} to sell. Pool figures from CoinGecko.`}
-              </Muted>
-            </Card>
-          )}
+                  <StatRow label='Cost known for' icon={<Receipt />}>
+                    {share(t.costKnownAtPost)} of holding
+                  </StatRow>
+                  {atTarget && (
+                    <StatRow label='PnL if it hits' icon={<Target />}>
+                      <Pnl usd={atTarget.usd} ofCost={atTarget.pct} />
+                    </StatRow>
+                  )}
+                </>
+              )}
+              <StatRow label='Trades since posting' icon={<History />}>
+                {trades === null ? '—' : since}
+              </StatRow>
+            </div>
+          </Card>
 
           <Card className='flex flex-col gap-3'>
             <CardLabel>Signature</CardLabel>
-            <div className='flex flex-col items-stretch justify-start gap-2'>
-              <StatRow label='Wallet'>
-                <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
-                  {shortKey(t.wallet)}
-                </a>
-              </StatRow>
-            </div>
-            <details className='group'>
+            <StatRow label='Wallet' icon={<Wallet />}>
+              <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
+                {shortKey(t.wallet)}
+              </a>
+            </StatRow>
+            <details>
               <summary className={cn(TEXT, 'cursor-pointer text-general-hyperlink text-sm')}>Signed message</summary>
               <pre className='mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-general-background-alt p-3 font-open-sauce-one text-xs leading-normal'>
                 {t.message}
               </pre>
             </details>
-            <Muted>Verified against the wallet&apos;s signature. It cannot be edited or deleted.</Muted>
+            <Muted>Signed by this wallet. It cannot be edited or deleted.</Muted>
           </Card>
         </div>
       </div>
