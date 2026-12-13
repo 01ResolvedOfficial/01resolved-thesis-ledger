@@ -3,6 +3,7 @@ import {
   Coins,
   Fingerprint,
   History,
+  Lock,
   Receipt,
   SquareArrowOutUpRight,
   TrendingDown,
@@ -320,6 +321,17 @@ export default async function ThesisPage({
         </PillTabs>
         {tab === 'thesis' ? (
           <Card className='flex flex-col gap-4'>
+            {/* Opens like an article, since the page header is out of view down here. */}
+            <div className='flex flex-col gap-1'>
+              <h3 className={cn(TEXT, 'font-medium text-general-foreground text-lg')}>{t.title}</h3>
+              <p className={cn(TEXT, 'text-general-muted-foreground text-sm')}>
+                By{' '}
+                <TextLink href={`/${slug}/theses/author/${t.handle}`} className='font-medium text-general-foreground'>
+                  @{t.handle}
+                </TextLink>
+                , {stamp(t.postedAt)}
+              </p>
+            </div>
             <ThesisText
               body={t.body}
               imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
@@ -333,7 +345,10 @@ export default async function ThesisPage({
             {t.figures && (
               <>
                 <Rule />
-                <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>
+                <Muted className='flex items-center gap-1.5'>
+                  <Lock className='size-3.5 shrink-0' />
+                  Highlighted figures are 01Resolved Data, locked at posting.
+                </Muted>
               </>
             )}
           </Card>
