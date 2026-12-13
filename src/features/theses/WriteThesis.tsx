@@ -482,7 +482,7 @@ export function WriteThesis({
                   rows={4}
                   onChange={(e) => setBody(e.target.value)}
                   placeholder='Your reasoning'
-                  className={cn(textareaClass, 'min-h-24 resize-y pr-10')}
+                  className={cn(textareaClass, 'max-h-60 min-h-24 resize-y overflow-y-auto pr-10')}
                 />
                 <button
                   type='button'
