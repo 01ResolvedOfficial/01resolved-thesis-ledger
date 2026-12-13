@@ -1,16 +1,31 @@
-import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import "./globals.css";
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { SiteFooter, SiteHeader } from '@/features/theses/SiteHeader';
+import { fontOpenSauceOne } from './fonts';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "01Resolved Thesis Ledger",
-  description: "Immutable wallet-signed price calls, scored at 00:00 UTC.",
+  title: 'Theses | 01Resolved',
+  description: 'Wallet-signed price calls on ownership coins, scored on the CoinGecko price at 00:00 UTC.',
 };
+
+// Applies the saved theme before first paint, as 01resolved.com does, so dark mode never flashes light.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('theme')==='dark'?'dark':'light',r=document.documentElement;r.classList.add(t);r.style.colorScheme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang='en' suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed inline script, no user input */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body
+        className={`${fontOpenSauceOne.variable} flex min-h-screen flex-col bg-background font-open-sauce-one antialiased`}
+      >
+        <SiteHeader />
+        <div className='flex flex-1 flex-col'>{children}</div>
+        <SiteFooter />
+      </body>
     </html>
   );
 }
