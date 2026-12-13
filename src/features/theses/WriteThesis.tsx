@@ -306,7 +306,8 @@ export function WriteThesis({
     <div className='flex flex-col gap-4'>
       <div className='grid grid-cols-1 gap-4 lg:grid-cols-10'>
         <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-7'>
-          <Card className='flex flex-1 flex-col gap-4'>
+          {/* A set height: the form beside it grows as it fills in, and the chart should not grow with it. */}
+          <Card className='flex flex-col gap-4 lg:h-150'>
             <CallChart
               chart={chart}
               targetUsd={targetNum}
