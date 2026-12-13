@@ -427,7 +427,11 @@ export function WriteThesis({
             {wallet ? 'Publish Thesis' : connecting ? 'Connecting…' : 'Connect Wallet'}
           </button>
           {wallet && (
-            <button type='button' className={buttonClass('ghost', 'default', 'w-full')} onClick={() => disconnect()}>
+            <button
+              type='button'
+              className='mx-auto cursor-pointer font-open-sauce-one text-general-muted-foreground text-xs leading-normal underline-offset-2 hover:text-general-foreground hover:underline'
+              onClick={() => disconnect()}
+            >
               Disconnect
             </button>
           )}
