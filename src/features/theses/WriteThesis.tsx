@@ -2,7 +2,7 @@
 
 import { useWallet } from '@solana/wallet-adapter-react';
 import bs58 from 'bs58';
-import { Lock, Maximize2, Play, Wallet as WalletIcon } from 'lucide-react';
+import { Lock, Maximize2, Pencil, Play, Wallet as WalletIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -498,9 +498,10 @@ export function WriteThesis({
                 <button
                   type='button'
                   onClick={() => setDrafting(true)}
-                  className='cursor-pointer font-open-sauce-one text-general-muted-foreground text-xs hover:underline'
+                  className='flex cursor-pointer items-center gap-1.5 font-open-sauce-one text-general-muted-foreground text-xs hover:text-general-foreground'
                 >
-                  Format and add data
+                  <Pencil className='size-3.5' />
+                  Open Editor
                 </button>
                 <Muted className='tabular-nums'>
                   {body.length} / {BODY_MAX}
