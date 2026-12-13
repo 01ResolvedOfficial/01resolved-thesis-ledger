@@ -193,16 +193,17 @@ export async function insertResult(pool: pg.Pool, thesisId: string, priceAtCheck
   );
 }
 
-/** Checked calls and hits per wallet, across every token. */
+/** Posted calls, checked calls and hits per wallet, across every token. */
 export async function hitRecords(
   pool: pg.Pool,
   wallets: readonly string[]
-): Promise<Map<string, { readonly hits: number; readonly checked: number }>> {
-  const { rows } = await pool.query<{ wallet: string; hits: number; checked: number }>(
-    `SELECT t.wallet, count(*) FILTER (WHERE r.result = 'hit')::int AS hits, count(r.result)::int AS checked
+): Promise<Map<string, { readonly hits: number; readonly checked: number; readonly posted: number }>> {
+  const { rows } = await pool.query<{ wallet: string; hits: number; checked: number; posted: number }>(
+    `SELECT t.wallet, count(*) FILTER (WHERE r.result = 'hit')::int AS hits, count(r.result)::int AS checked,
+            count(*)::int AS posted
      FROM theses t LEFT JOIN results r ON r.thesis_id = t.id
      WHERE t.wallet = ANY($1) GROUP BY t.wallet`,
     [wallets]
   );
-  return new Map(rows.map((r) => [r.wallet, { hits: r.hits, checked: r.checked }]));
+  return new Map(rows.map((r) => [r.wallet, { hits: r.hits, checked: r.checked, posted: r.posted }]));
 }

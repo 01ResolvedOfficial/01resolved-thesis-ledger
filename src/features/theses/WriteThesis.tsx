@@ -113,7 +113,7 @@ export function WriteThesis({
   // Attached images by SHA-256, as data URLs, until they are uploaded with the thesis.
   const [images, setImages] = useState<Readonly<Record<string, string>>>({});
 
-  // The draft survives leaving the page (Replay, Hit rate) and reloads, for this tab only.
+  // The draft survives leaving the page (Replay, Past odds) and reloads, for this tab only.
   const draftKey = `thesis-draft:${project.slug}`;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
@@ -440,7 +440,7 @@ export function WriteThesis({
                 {/* A distance to the target, not a gain: left uncoloured. */}
                 {move !== null ? pct(move, true) : '—'}
               </StatRow>
-              <StatRow label='Hit rate'>
+              <StatRow label='Past odds'>
                 {replay && targetUsd && horizon !== null ? (
                   <HitRate
                     slug={project.slug}

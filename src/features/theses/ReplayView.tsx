@@ -111,7 +111,7 @@ export function ReplayView({
                   body: 'On the CoinGecko price at 00:00 UTC on the check date, the same rule as a posted thesis.',
                 },
                 {
-                  title: 'Hit rate',
+                  title: 'Past odds',
                   body: 'How often the same move, over the same number of days, happened from every other start date in the price history.',
                 },
                 {

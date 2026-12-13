@@ -73,7 +73,7 @@ export default async function ReplayPage({
             <StatRow label='Needed'>
               {pct(move, true)} in {daysBetween(from, to)} days
             </StatRow>
-            <StatRow label='Hit rate'>
+            <StatRow label='Past odds'>
               {replay.others.windows ? share(replay.others.hits / replay.others.windows) : '—'}
             </StatRow>
           </div>

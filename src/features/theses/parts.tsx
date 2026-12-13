@@ -71,7 +71,7 @@ export function replayHref(
   return `/${slug}/theses/replay?${q}`;
 }
 
-/** The hit rate, linking to a Replay of the same call ending on the last settled day. Opens in a new tab so a draft is kept. */
+/** Past odds: how often the same move happened before, linking to a Replay of the same call ending on the last settled day. Opens in a new tab so a draft is kept. */
 export function HitRate({
   slug,
   condition,
