@@ -430,7 +430,11 @@ export function CallChart({
           {/* Absolute, so the chart fills the box's height without setting it. */}
           <div className='absolute inset-0'>
             <ResponsiveContainer width='100%' height='100%'>
-              <ComposedChart data={data} margin={{ top: TOP, right: 8, bottom: 0, left: 0 }}>
+              <ComposedChart
+                data={data}
+                margin={{ top: TOP, right: 8, bottom: 0, left: 0 }}
+                style={{ overflow: 'visible' }}
+              >
                 <defs>
                   <linearGradient id='nav-price-premium-gradient' x1='0' y1='0' x2='0' y2='1'>
                     <stop offset='0%' stopColor={C.premium} />
@@ -473,13 +477,11 @@ export function CallChart({
                   }
                 />
                 {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.call} fillOpacity={0.08} />}
-                {/* A call too narrow for both labels side by side drops the start label to a second line. */}
+                {/* Too narrow for both labels inside the window: each goes outside its own line instead. */}
                 <ReferenceLine
                   x={startMs}
                   stroke={C.call}
-                  label={
-                    narrow ? { ...marker(startLabel, 'insideTopRight'), dy: 14 } : marker(startLabel, 'insideTopLeft')
-                  }
+                  label={marker(startLabel, narrow ? 'insideTopRight' : 'insideTopLeft')}
                 />
                 {/* Only inside the call window: at its edge the label clips and adds nothing. */}
                 {todayMs > startMs + DAY_MS && (checkMs === null || todayMs < checkMs - DAY_MS) && (
@@ -491,7 +493,11 @@ export function CallChart({
                   />
                 )}
                 {checkMs !== null && (
-                  <ReferenceLine x={checkMs} stroke={C.call} label={marker('Target', 'insideTopRight')} />
+                  <ReferenceLine
+                    x={checkMs}
+                    stroke={C.call}
+                    label={marker('Target', narrow ? 'insideTopLeft' : 'insideTopRight')}
+                  />
                 )}
                 {markets.map((m) => (
                   <ReferenceLine

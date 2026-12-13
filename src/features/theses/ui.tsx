@@ -182,8 +182,9 @@ export function Chip({ label, value, tone, icon }: { label: string; value: React
 
 export type Tone = 'positive' | 'negative' | 'pending' | 'neutral';
 
+/** Colour of a dollar amount. Under half a cent shows as $0, so it is neutral. */
 export const toneOf = (n: number | null | undefined): Tone =>
-  n === null || n === undefined || n === 0 ? 'neutral' : n > 0 ? 'positive' : 'negative';
+  n === null || n === undefined || Math.abs(n) < 0.005 ? 'neutral' : n > 0 ? 'positive' : 'negative';
 
 export const toneText: Record<Tone, string> = {
   positive: 'text-data-green',

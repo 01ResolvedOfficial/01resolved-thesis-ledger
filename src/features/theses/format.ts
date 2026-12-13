@@ -12,21 +12,27 @@ export function usd(n: number): string {
   return n < 0 ? `−${body}` : body;
 }
 
+/** Under half a cent shows as $0, so it carries no sign: never "-$0". */
+const roundsToZeroUsd = (n: number): boolean => Math.abs(n) < 0.005;
+
 /** Totals: $1.24M, $13.5K, $512. */
 export function usdCompact(n: number): string {
   const body = `$${Math.abs(n).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 })}`;
-  return n < 0 ? `−${body}` : body;
+  return n < 0 && !roundsToZeroUsd(n) ? `−${body}` : body;
 }
 
-export const signedUsd = (n: number): string => `${n > 0 ? '+' : ''}${usdCompact(n)}`;
+export const signedUsd = (n: number): string => `${n > 0 && !roundsToZeroUsd(n) ? '+' : ''}${usdCompact(n)}`;
 
 export const amount = (n: number): string =>
   n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: n >= 1000 ? 1 : 2 });
 
 /** 0.129 -> "+12.9%" when signed, "12.9%" otherwise. */
 export function pct(fraction: number, signed = false, digits = 1): string {
-  const body = `${fixed(Math.abs(fraction * 100), digits)}%`;
-  if (!signed || fraction === 0) return fraction < 0 ? `−${body}` : body;
+  const shown = fixed(Math.abs(fraction * 100), digits);
+  const body = `${shown}%`;
+  // A value that rounds to 0.0% shows no sign.
+  if (Number(shown) === 0) return body;
+  if (!signed) return fraction < 0 ? `−${body}` : body;
   return fraction > 0 ? `+${body}` : `−${body}`;
 }
 
