@@ -9,7 +9,8 @@ import type { Condition } from '@/lib/calls';
 import { dayStartMs } from '@/lib/days';
 import { CallChart, type ChartData } from './CallChart';
 import { DatePicker } from './DatePicker';
-import { buttonClass, Card, cn, Field, InfoTip, inputClass, PillChoice, SectionTitle } from './ui';
+import { InfoTip } from './InfoTip';
+import { buttonClass, Card, cn, Field, inputClass, PillChoice, SectionTitle } from './ui';
 
 interface Call {
   readonly condition: Condition;
@@ -96,11 +97,28 @@ export function ReplayView({
         <Card className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
           <div className='flex items-center gap-2'>
             <SectionTitle>Replay a Call</SectionTitle>
-            <InfoTip title='Replay a Call'>
-              Tests a call as if it had been posted on an earlier date, scored on the CoinGecko price at 00:00 UTC. Drag
-              either end of the call on the chart, or edit the fields. Hit rate is how often the same move happened from
-              every other start date. A replay is never posted and never counts toward an author&apos;s record.
-            </InfoTip>
+            <InfoTip
+              title='Replay a Call'
+              summary='Tests a call as if it had been posted on an earlier date.'
+              sections={[
+                {
+                  title: 'How to use it',
+                  body: 'Drag either end of the call on the chart, or edit the fields, then Replay.',
+                },
+                {
+                  title: 'How it is scored',
+                  body: 'On the CoinGecko price at 00:00 UTC on the check date, the same rule as a posted thesis.',
+                },
+                {
+                  title: 'Hit rate',
+                  body: 'How often the same move, over the same number of days, happened from every other start date in the price history.',
+                },
+                {
+                  title: 'Is it posted?',
+                  body: "No. A replay is never posted and never counts toward an author's record.",
+                },
+              ]}
+            />
           </div>
           <form
             className='flex flex-col gap-4'

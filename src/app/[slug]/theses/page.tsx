@@ -1,6 +1,6 @@
-import { ChevronDown, Plus, ScrollText, SquareDashedMousePointer } from 'lucide-react';
+import { ChevronDown, Plus, SquareDashedMousePointer } from 'lucide-react';
 import Link from 'next/link';
-import { amount, conditionText, date, pct, share, target, usd } from '@/features/theses/format';
+import { amount, conditionText, date, pct, target, usd } from '@/features/theses/format';
 import { loadProject, scored } from '@/features/theses/load';
 import { ResultBadge, StanceTag } from '@/features/theses/parts';
 import {
@@ -8,23 +8,24 @@ import {
   buttonClass,
   Card,
   cn,
-  MetricCard,
-  Muted,
+  num,
   PillLink,
   PillTabs,
+  Table,
+  Td,
+  Th,
+  Tr,
   toneOf,
   toneText,
 } from '@/features/theses/ui';
 import { requiredMove } from '@/lib/calls';
 import { db } from '@/lib/db';
-import { hitRecords, listTheses, type Thesis } from '@/lib/theses';
+import { hitRecords, listTheses } from '@/lib/theses';
 
 type Filter = 'all' | 'proposals' | 'token';
 type Status = 'all' | 'open' | 'checked';
-type Sort = 'check' | 'new';
 
 const STATUSES: Record<Status, string> = { all: 'All', open: 'Open', checked: 'Checked' };
-const SORTS: Record<Sort, string> = { check: 'Checked soon', new: 'Newest' };
 
 /** A small menu of links, as the Sort and Status menus on the Paper list. */
 function Menu({ label, value, options }: { label: string; value: string; options: { href: string; label: string }[] }) {
@@ -54,31 +55,26 @@ function Menu({ label, value, options }: { label: string; value: string; options
 }
 
 const TEXT = 'font-open-sauce-one leading-normal';
-
-/** The author's paper PnL when they posted; null when no cost is known. */
-const pnlAtPost = (t: Thesis): number | null =>
-  t.holdingAtPost > 0 && t.avgBuyAtPost && t.costKnownAtPost > 0 ? t.priceAtPost / t.avgBuyAtPost - 1 : null;
+const CELL = cn(TEXT, 'text-general-foreground text-sm');
+const MUTED_CELL = cn(TEXT, 'text-general-muted-foreground text-sm');
 
 export default async function ThesesPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ on?: string; status?: string; sort?: string }>;
+  searchParams: Promise<{ on?: string; status?: string }>;
 }) {
   const { slug } = await params;
   const query = await searchParams;
   const filter: Filter = query.on === 'proposals' || query.on === 'token' ? query.on : 'all';
   const status: Status = query.status === 'open' || query.status === 'checked' ? query.status : 'all';
-  const sort: Sort = query.sort === 'new' ? 'new' : 'check';
-  const href = (next: { on?: Filter; status?: Status; sort?: Sort }) => {
+  const href = (next: { on?: Filter; status?: Status }) => {
     const q = new URLSearchParams();
     const o = next.on ?? filter;
     const st = next.status ?? status;
-    const so = next.sort ?? sort;
     if (o !== 'all') q.set('on', o);
     if (st !== 'all') q.set('status', st);
-    if (so !== 'check') q.set('sort', so);
     const qs = q.toString();
     return `/${slug}/theses${qs ? `?${qs}` : ''}`;
   };
@@ -89,16 +85,13 @@ export default async function ThesesPage({
   const open = theses.filter((t) => !t.result);
   const checked = theses.filter((t) => t.result);
   const hits = checked.filter((t) => t.result?.result === 'hit').length;
-  const nextCheck = open.map((t) => t.checkDate).sort()[0];
   const onProposals = theses.filter((t) => t.proposal !== null).length;
 
-  // Checked soon: open calls first, soonest check first, then checked calls, latest first.
-  // Newest: latest posted first.
+  // Open calls first, soonest check first, then checked calls, latest first.
   const shown = theses
     .filter((t) => filter === 'all' || (filter === 'proposals') === (t.proposal !== null))
     .filter((t) => status === 'all' || (status === 'checked') === (t.result !== null))
     .toSorted((a, b) => {
-      if (sort === 'new') return b.postedAt.localeCompare(a.postedAt);
       if (!a.result !== !b.result) return a.result ? 1 : -1;
       return a.result ? b.checkDate.localeCompare(a.checkDate) : a.checkDate.localeCompare(b.checkDate);
     });
@@ -120,16 +113,11 @@ export default async function ThesesPage({
         <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
           <h2 className={cn(TEXT, 'font-semibold text-base text-general-foreground md:text-xl')}>Theses</h2>
           <p className={cn(TEXT, 'text-general-muted-foreground text-sm')}>
-            Price calls on {project.name}, scored on the CoinGecko price.
+            Price calls on {project.name}, scored on the CoinGecko price. {open.length} open,{' '}
+            {checked.length ? `${hits} of ${checked.length} checked hit` : '0 checked'}.
           </p>
         </div>
         {write}
-      </div>
-
-      <div className='grid grid-cols-2 gap-4 md:grid-cols-3'>
-        <MetricCard label='Open calls' value={open.length} />
-        <MetricCard label='Checked calls' value={checked.length ? `${hits} of ${checked.length} hit` : '0'} />
-        <MetricCard label='Next check' value={nextCheck ? date(nextCheck) : '—'} />
       </div>
 
       <Card className='space-y-2'>
@@ -141,21 +129,14 @@ export default async function ThesesPage({
               </PillLink>
             ))}
           </PillTabs>
-          <div className='flex items-center gap-4'>
-            <Menu
-              label='Sort'
-              value={SORTS[sort]}
-              options={(Object.keys(SORTS) as Sort[]).map((k) => ({ href: href({ sort: k }), label: SORTS[k] }))}
-            />
-            <Menu
-              label='Status'
-              value={STATUSES[status]}
-              options={(Object.keys(STATUSES) as Status[]).map((k) => ({
-                href: href({ status: k }),
-                label: STATUSES[k],
-              }))}
-            />
-          </div>
+          <Menu
+            label='Status'
+            value={STATUSES[status]}
+            options={(Object.keys(STATUSES) as Status[]).map((k) => ({
+              href: href({ status: k }),
+              label: STATUSES[k],
+            }))}
+          />
         </div>
 
         {shown.length === 0 ? (
@@ -170,78 +151,82 @@ export default async function ThesesPage({
             action={theses.length === 0 ? write : undefined}
           />
         ) : (
-          <ul className='divide-y divide-general-border'>
-            {shown.map((t) => {
-              const record = records.get(t.wallet);
-              const pnl = pnlAtPost(t);
-              return (
-                <li
-                  key={t.id}
-                  className='relative flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between'
-                >
-                  <div className='flex min-w-0 flex-col gap-1.5'>
-                    <div
-                      className={cn(
-                        TEXT,
-                        'flex flex-wrap items-center gap-x-2 gap-y-1 text-general-muted-foreground text-xs'
-                      )}
-                    >
-                      <StanceTag thesis={t} />
+          <Table>
+            <thead>
+              <tr>
+                <Th>Thesis</Th>
+                <Th>Author</Th>
+                <Th>On</Th>
+                <Th>Call</Th>
+                <Th>Check date</Th>
+                <Th className={num}>Price</Th>
+                <Th className={num}>Needs</Th>
+                <Th className={num}>Holds</Th>
+                <Th>Posted</Th>
+                <Th>Status</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((t) => {
+                const record = records.get(t.wallet);
+                // Open: today's price and the move still needed. Checked: the price it was scored on.
+                const price = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
+                const needs = !t.result && spot ? requiredMove(spot.usd, Number(t.targetUsd)) : null;
+                return (
+                  <Tr key={t.id}>
+                    <Td className='max-w-72'>
+                      <Link
+                        href={`/${slug}/theses/${t.id}`}
+                        className={cn(
+                          TEXT,
+                          'block truncate font-medium text-general-foreground text-sm hover:underline'
+                        )}
+                        title={t.title}
+                      >
+                        {t.title}
+                      </Link>
+                    </Td>
+                    <Td>
                       <Link
                         href={`/${slug}/theses/author/${t.handle}`}
-                        className='relative z-10 font-medium text-general-foreground text-sm hover:underline'
+                        className={cn(CELL, 'hover:underline')}
+                        title={record && record.checked > 0 ? `${record.hits} of ${record.checked} hit` : undefined}
                       >
                         @{t.handle}
                       </Link>
-                      {record && record.checked > 0 && (
-                        <span>
-                          {record.hits} of {record.checked} hit
+                    </Td>
+                    <Td className='max-w-56'>
+                      {t.proposal ? (
+                        <span className='flex items-center gap-2'>
+                          <StanceTag thesis={t} />
+                          <span className={cn(MUTED_CELL, 'truncate')} title={t.proposal.title}>
+                            {t.proposal.title}
+                          </span>
                         </span>
+                      ) : (
+                        <span className={MUTED_CELL}>{project.name}</span>
                       )}
-                      <span>
-                        {t.holdingAtPost > 0 ? `Holds ${amount(t.holdingAtPost)} ${t.symbol}` : `No ${t.symbol}`}
-                        {pnl !== null && (
-                          <>
-                            , <span className={toneText[toneOf(pnl)]}>{pct(pnl, true, 2)}</span> on the{' '}
-                            {share(t.costKnownAtPost)} with a known cost
-                          </>
-                        )}
-                        {t.holdingAtPost > 0 &&
-                          `, ${t.condition === 'at_or_above' ? 'gains' : 'loses'} if the call hits`}
-                      </span>
-                      <span>{date(t.postedAt)}</span>
-                    </div>
-                    <Link
-                      href={`/${slug}/theses/${t.id}`}
-                      className={cn(
-                        TEXT,
-                        'font-semibold text-base text-general-foreground after:absolute after:inset-0 hover:underline'
-                      )}
-                    >
-                      {t.title}
-                    </Link>
-                    <p className={cn(TEXT, 'flex items-center gap-1.5 text-general-muted-foreground text-xs')}>
-                      {t.proposal && <ScrollText className='size-3.5 shrink-0' />}
-                      {t.proposal ? `On proposal: ${t.proposal.title}` : `On ${project.name}`}
-                    </p>
-                  </div>
-                  <div className='flex shrink-0 flex-col gap-1 md:items-end md:text-right'>
-                    <ResultBadge thesis={t} />
-                    <p className={cn(TEXT, 'font-semibold text-general-foreground text-sm')}>
-                      Price {conditionText(t.condition)} {target(t.targetUsd)} on {date(t.checkDate)}
-                    </p>
-                    <Muted>
-                      {t.result
-                        ? `Checked ${date(t.checkDate)}, was ${usd(t.result.priceAtCheck)}`
-                        : spot
-                          ? `Today ${usd(spot.usd)}, needs ${pct(requiredMove(spot.usd, Number(t.targetUsd)), true)}`
-                          : 'Waiting for its check date'}
-                    </Muted>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    </Td>
+                    <Td className={CELL}>
+                      {conditionText(t.condition).replace(/^./, (c) => c.toUpperCase())} {target(t.targetUsd)}
+                    </Td>
+                    <Td className={CELL}>{date(t.checkDate)}</Td>
+                    <Td className={cn(CELL, num)}>{price === null ? '—' : usd(price)}</Td>
+                    <Td className={cn(CELL, num, needs !== null && toneText[toneOf(needs)])}>
+                      {needs === null ? '—' : pct(needs, true)}
+                    </Td>
+                    <Td className={cn(MUTED_CELL, num)}>
+                      {t.holdingAtPost > 0 ? `${amount(t.holdingAtPost)} ${t.symbol}` : 'None'}
+                    </Td>
+                    <Td className={MUTED_CELL}>{date(t.postedAt)}</Td>
+                    <Td>
+                      <ResultBadge thesis={t} />
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </tbody>
+          </Table>
         )}
       </Card>
     </div>
