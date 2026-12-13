@@ -1,7 +1,7 @@
 // Primitives with the exact class names 01resolved.com renders for its Text, Button, Card, Badge,
 // Input, Table and pill tabs, so these pages look like its proposal pages and move into
 // 01resolved-web without a diff.
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Info } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -16,6 +16,31 @@ export const SectionTitle = ({ children }: { children: ReactNode }) => (
   <h2>
     <p className={cn('text-general-foreground', TEXT, 'font-semibold text-base md:text-xl')}>{children}</p>
   </h2>
+);
+
+/**
+ * The info icon 01resolved.com puts after a heading, as "UMBRA Holders": a short title and one line
+ * of explanation, shown on hover, or on tap where there is no hover. It opens below the icon, so it
+ * stays on screen in the narrow side cards.
+ */
+export const InfoTip = ({ title, children }: { title: string; children: ReactNode }) => (
+  <span className='group relative inline-flex'>
+    <button
+      type='button'
+      aria-label={`About ${title}`}
+      className='inline-flex cursor-pointer border-0 bg-transparent p-0 text-general-muted-foreground'
+    >
+      <Info className='size-4 shrink-0' />
+    </button>
+    <span
+      role='tooltip'
+      className='invisible absolute top-full left-1/2 z-50 mt-2.5 flex w-64 max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-0.5 rounded-md border border-general-border bg-popover-popover p-2 shadow-lg text-left opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100'
+    >
+      <span className='-top-1 absolute left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-popover-popover' />
+      <span className={cn(TEXT, 'font-medium text-popover-popover-foreground text-sm')}>{title}</span>
+      <span className={cn(TEXT, 'text-popover-popover-foreground text-xs')}>{children}</span>
+    </span>
+  </span>
 );
 
 /** Small muted card heading, as "Market Overview". */

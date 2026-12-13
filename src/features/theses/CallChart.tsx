@@ -326,20 +326,13 @@ export function CallChart({
   const hasNav = shown.some((p) => p.nav !== undefined);
   // The forecast starts from the last NAV/AS on record so the two lines join.
   const lastNavPoint = points.findLast((p) => p.nav !== undefined);
-  const lastPricePoint = points.findLast((p) => p.price !== undefined);
   const hasForecast = forecastPoints.length > 0 && lastNavPoint !== undefined;
-  // NAV/AS steps down each month as the allowance is spent; the price is held where it is now.
+  // NAV/AS steps down each month as the allowance is spent.
   const forecast =
     hasForecast && layers.forecast
       ? [
           { t: lastNavPoint.t, projNav: lastNavPoint.nav },
           ...forecastPoints.map((p) => ({ t: p.t, projNav: p.projNav })),
-          ...(lastPricePoint
-            ? [
-                { t: lastPricePoint.t, projPrice: lastPricePoint.price },
-                { t: forecastEnd, projPrice: lastPricePoint.price },
-              ]
-            : []),
         ]
       : [];
   const markets = (layers.markets ? chart.markets : [])
@@ -348,7 +341,7 @@ export function CallChart({
 
   const values = [
     ...shown.flatMap((p) => [p.price, layers.nav ? p.nav : undefined]),
-    ...forecast.filter((p) => p.t >= from && p.t <= to).map((p) => ('projNav' in p ? p.projNav : undefined)),
+    ...forecast.filter((p) => p.t >= from && p.t <= to).map((p) => p.projNav),
   ].filter((v): v is number => v !== undefined);
   const ticks = yTicks(Math.max(...values, targetUsd ?? 0, Number.EPSILON) * 1.05);
   const top = ticks[ticks.length - 1] ?? 1;
@@ -494,17 +487,6 @@ export function CallChart({
                     strokeDasharray='4 4'
                     dot={false}
                     isAnimationActive={false}
-                  />
-                )}
-                {forecast.length > 0 && (
-                  <Line
-                    dataKey='projPrice'
-                    stroke={priceColor}
-                    strokeWidth={1.5}
-                    strokeDasharray='4 4'
-                    dot={false}
-                    isAnimationActive={false}
-                    tooltipType='none'
                   />
                 )}
                 {hasNav && layers.premDisc && (

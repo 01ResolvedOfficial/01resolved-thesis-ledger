@@ -82,15 +82,6 @@ export default async function ReplayPage({
             No 00:00 UTC price for one of these dates. {project.symbol} prices start on {date(firstDay)}.
           </Muted>
         )}
-        <details>
-          <summary className='cursor-pointer font-open-sauce-one text-general-hyperlink text-sm'>What is this?</summary>
-          <Muted className='mt-2 block'>
-            A replay tests a call as if it had been posted on an earlier date. Drag either end of the call on the chart,
-            or edit the fields. It is scored on the CoinGecko price at 00:00 UTC. Hit rate is how often the same move
-            happened from every other start date. A replay is never posted and never counts toward an author&apos;s
-            record.
-          </Muted>
-        </details>
       </ReplayView>
     </div>
   );
