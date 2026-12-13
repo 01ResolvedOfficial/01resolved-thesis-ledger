@@ -297,7 +297,7 @@ export default async function ThesisPage({
               <StatRow label='Signed' icon={<Clock />}>
                 {stamp(t.postedAt)}
               </StatRow>
-              <StatRow label='Fingerprint' icon={<Fingerprint />}>
+              <StatRow label='Text hash' icon={<Fingerprint />}>
                 <span title={`SHA-256 of the thesis text: ${fingerprint}`}>
                   {fingerprint.slice(0, 6)}…{fingerprint.slice(-6)}
                 </span>
