@@ -139,6 +139,34 @@ export function toRows(raw: readonly ChartPoint[]): Row[] {
   });
 }
 
+/** Pill height plus a 2px gap: price tags closer than this would overlap. */
+const PILL_GAP = 20;
+
+/**
+ * Moves the right-edge price tags apart so none overlaps another, keeping each as near its price as it can.
+ * Takes and returns centre positions in pixels, in the order given.
+ */
+export function spreadTags(tops: readonly number[], gap = PILL_GAP): number[] {
+  const order = tops.map((top, i) => ({ top, i })).sort((a, b) => a.top - b.top);
+  const placed = order.map((o) => o.top);
+  for (let k = 1; k < placed.length; k++) placed[k] = Math.max(placed[k] ?? 0, (placed[k - 1] ?? 0) + gap);
+  // Centre the pushed group on where its tags wanted to be, so a pile-up spreads both ways.
+  let start = 0;
+  for (let k = 1; k <= placed.length; k++) {
+    if (k === placed.length || (placed[k] ?? 0) - (placed[k - 1] ?? 0) > gap) {
+      const want = order.slice(start, k).reduce((sum, o) => sum + o.top, 0) / (k - start);
+      const have = placed.slice(start, k).reduce((sum, t) => sum + t, 0) / (k - start);
+      for (let j = start; j < k; j++) placed[j] = (placed[j] ?? 0) + want - have;
+      start = k;
+    }
+  }
+  const out: number[] = [];
+  order.forEach((o, k) => {
+    out[o.i] = placed[k] ?? o.top;
+  });
+  return out;
+}
+
 const Pill = ({
   value,
   color,
@@ -155,10 +183,9 @@ const Pill = ({
 }) => (
   <div
     className={cn(
-      'absolute right-0 flex h-[18px] min-w-[30px] items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 font-medium font-open-sauce-one text-[0.688rem]',
+      'group absolute right-0 flex h-[18px] min-w-[30px] cursor-default items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 font-medium font-open-sauce-one text-[0.688rem]',
       dashed ? 'border-dashed bg-general-background' : 'text-general-primary-foreground'
     )}
-    title={label}
     style={{
       top,
       transform: 'translateY(-50%)',
@@ -167,7 +194,10 @@ const Pill = ({
       color: dashed ? color : undefined,
     }}
   >
-    <span className='sr-only'>{label}: </span>
+    <span className='pointer-events-none absolute right-full mr-1.5 hidden rounded-[3px] border border-general-border bg-general-background px-1.5 py-0.5 text-general-foreground group-hover:block'>
+      {label}
+      <span className='sr-only'>: </span>
+    </span>
     {usd(value)}
   </div>
 );
@@ -373,6 +403,19 @@ export function CallChart({
         ? C.premium
         : C.discount
       : C.ink;
+  // The right-edge tags, pushed apart where their prices sit close.
+  const wanted = [
+    lastPrice !== undefined && { value: lastPrice, color: priceColor, label: 'Token Price' },
+    navPill !== undefined && {
+      value: navPill,
+      color: C.nav,
+      label: layers.forecast ? 'Projected NAV/AS' : 'NAV/AS',
+      dashed: layers.forecast,
+    },
+    targetUsd !== null && { value: targetUsd, color: C.ink, label: 'Target price' },
+  ].filter((tag) => tag !== false);
+  const spread = spreadTags(wanted.map((tag) => yOf(tag.value)));
+  const tags = wanted.map((tag, i) => ({ ...tag, top: spread[i] ?? yOf(tag.value) }));
   // The call itself: from the price when it starts to the target on the check date.
   const startPrice = points.findLast((p) => p.price !== undefined && p.t <= startMs)?.price;
   const path =
@@ -610,19 +653,9 @@ export function CallChart({
           {markets.length > 0 && <MarketMarks markets={markets} from={from} to={to} plot={plot} />}
         </div>
         <div className='relative z-10 shrink-0 font-open-sauce-one' style={{ width: 60 }}>
-          {lastPrice !== undefined && (
-            <Pill value={lastPrice} color={priceColor} label='Token Price' top={yOf(lastPrice)} />
-          )}
-          {navPill !== undefined && (
-            <Pill
-              value={navPill}
-              color={C.nav}
-              label={layers.forecast ? 'Projected NAV/AS' : 'NAV/AS'}
-              top={yOf(navPill)}
-              dashed={layers.forecast}
-            />
-          )}
-          {targetUsd !== null && <Pill value={targetUsd} color={C.ink} label='Target price' top={yOf(targetUsd)} />}
+          {tags.map((tag) => (
+            <Pill key={tag.label} {...tag} />
+          ))}
         </div>
       </div>
 

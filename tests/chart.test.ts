@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveWindow, snapDay, snapLevel, toRows, yTicks } from '@/features/theses/CallChart';
+import { moveWindow, snapDay, snapLevel, spreadTags, toRows, yTicks } from '@/features/theses/CallChart';
 
 describe('yTicks', () => {
   it('steps evenly from zero to a round top', () => {
@@ -59,5 +59,16 @@ describe('picking on the chart', () => {
     expect(snapDay(Date.UTC(2027, 0, 11, 18), today, last)).toBe('2027-01-11');
     expect(snapDay(today - 5 * 86_400_000, today, last)).toBe('2026-12-13');
     expect(snapDay(Date.UTC(2028, 0, 1), today, last)).toBe('2027-03-14');
+  });
+});
+
+describe('spreadTags', () => {
+  it('leaves tags that are apart where they are', () => {
+    expect(spreadTags([10, 50, 90])).toEqual([10, 50, 90]);
+  });
+  it('pushes close tags apart around where they wanted to be, in the order given', () => {
+    expect(spreadTags([100, 92])).toEqual([106, 86]);
+    const three = spreadTags([50, 52, 54]);
+    expect(three).toEqual([32, 52, 72]);
   });
 });
