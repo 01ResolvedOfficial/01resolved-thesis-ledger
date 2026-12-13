@@ -1,23 +1,10 @@
 import { ChevronDown, Plus, SquareDashedMousePointer } from 'lucide-react';
 import Link from 'next/link';
 import { amount, conditionText, date, pct, target, usd } from '@/features/theses/format';
+import { InfoTip } from '@/features/theses/InfoTip';
 import { loadProject, scored } from '@/features/theses/load';
 import { ResultBadge, StanceTag } from '@/features/theses/parts';
-import {
-  Blank,
-  buttonClass,
-  Card,
-  cn,
-  num,
-  PillLink,
-  PillTabs,
-  Table,
-  Td,
-  Th,
-  Tr,
-  toneOf,
-  toneText,
-} from '@/features/theses/ui';
+import { Blank, buttonClass, Card, cn, num, PillLink, PillTabs, Table, Td, Th, Tr } from '@/features/theses/ui';
 import { requiredMove } from '@/lib/calls';
 import { db } from '@/lib/db';
 import { hitRecords, listTheses } from '@/lib/theses';
@@ -82,9 +69,6 @@ export default async function ThesesPage({
   const theses = await scored(await listTheses(db(), { projectSlug: slug }));
   const records = await hitRecords(db(), [...new Set(theses.map((t) => t.wallet))]);
 
-  const open = theses.filter((t) => !t.result);
-  const checked = theses.filter((t) => t.result);
-  const hits = checked.filter((t) => t.result?.result === 'hit').length;
   const onProposals = theses.filter((t) => t.proposal !== null).length;
 
   // Open calls first, soonest check first, then checked calls, latest first.
@@ -98,7 +82,7 @@ export default async function ThesesPage({
   const filters: { key: Filter; label: string; count: number }[] = [
     { key: 'all', label: 'All', count: theses.length },
     { key: 'proposals', label: 'On proposals', count: onProposals },
-    { key: 'token', label: `On ${project.name}`, count: theses.length - onProposals },
+    { key: 'token', label: `On ${project.symbol}`, count: theses.length - onProposals },
   ];
   const write = (
     <Link href={`/${slug}/theses/new`} className={buttonClass()}>
@@ -110,12 +94,26 @@ export default async function ThesesPage({
   return (
     <div className='space-y-4 py-4 md:py-6'>
       <div className='flex flex-wrap items-center justify-between gap-4'>
-        <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
+        <div className='flex items-center gap-2'>
           <h2 className={cn(TEXT, 'font-semibold text-base text-general-foreground md:text-xl')}>Theses</h2>
-          <p className={cn(TEXT, 'text-general-muted-foreground text-sm')}>
-            Price calls on {project.name}, scored on the CoinGecko price. {open.length} open,{' '}
-            {checked.length ? `${hits} of ${checked.length} checked hit` : '0 checked'}.
-          </p>
+          <InfoTip
+            title='Theses'
+            summary={`Price calls on ${project.name}, each with a check date and the reasoning behind it.`}
+            sections={[
+              {
+                title: 'How a call is scored',
+                body: 'On the CoinGecko price at 00:00 UTC on the check date. At or above the target is a hit for a call above; at or below for a call below.',
+              },
+              {
+                title: 'Signed and permanent',
+                body: "The author's wallet signs each thesis. Once posted it cannot be edited or deleted, so every call stays on the record.",
+              },
+              {
+                title: 'Holdings',
+                body: `What the author held when they posted, read from their wallet, so you can see if they gain when the call hits.`,
+              },
+            ]}
+          />
         </div>
         {write}
       </div>
@@ -204,7 +202,7 @@ export default async function ThesesPage({
                           </span>
                         </span>
                       ) : (
-                        <span className={MUTED_CELL}>{project.name}</span>
+                        <span className={MUTED_CELL}>{project.symbol}</span>
                       )}
                     </Td>
                     <Td className={CELL}>
@@ -212,9 +210,7 @@ export default async function ThesesPage({
                     </Td>
                     <Td className={CELL}>{date(t.checkDate)}</Td>
                     <Td className={cn(CELL, num)}>{price === null ? '—' : usd(price)}</Td>
-                    <Td className={cn(CELL, num, needs !== null && toneText[toneOf(needs)])}>
-                      {needs === null ? '—' : pct(needs, true)}
-                    </Td>
+                    <Td className={cn(CELL, num)}>{needs === null ? '—' : pct(needs, true)}</Td>
                     <Td className={cn(MUTED_CELL, num)}>
                       {t.holdingAtPost > 0 ? `${amount(t.holdingAtPost)} ${t.symbol}` : 'None'}
                     </Td>

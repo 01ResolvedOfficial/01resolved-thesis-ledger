@@ -2,7 +2,7 @@
 
 // The info icon 01resolved.com puts after a heading or metric label. Hover shows a short title,
 // one line and View More; View More opens a side sheet with the full explanation, in sections.
-// The card opens below the icon, so it stays on screen in the narrow side cards.
+// The card opens to the right, as on 01resolved.com, or below where the icon sits near the right edge.
 import { Info, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cn, TEXT } from './ui';
@@ -16,10 +16,12 @@ export function InfoTip({
   title,
   summary,
   sections,
+  side = 'right',
 }: {
   title: string;
   summary: string;
   sections: readonly InfoSection[];
+  side?: 'right' | 'bottom';
 }) {
   const [sheet, setSheet] = useState(false);
   useEffect(() => {
@@ -48,12 +50,24 @@ export function InfoTip({
       </button>
       {/* Padding, not margin, above the card, so the pointer can cross onto View More. */}
       {!sheet && (
-        <span className='invisible absolute top-full left-1/2 z-50 w-73 max-w-[calc(100vw-2rem)] -translate-x-1/2 pt-2.5 opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100'>
+        <span
+          className={cn(
+            'invisible absolute z-50 w-73 max-w-[calc(100vw-2rem)] opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100',
+            side === 'right' ? '-top-3 left-full pl-2.5' : 'top-full left-1/2 -translate-x-1/2 pt-2.5'
+          )}
+        >
           <span
             role='tooltip'
             className='relative flex flex-col gap-1 rounded-lg border border-general-border bg-popover-popover p-4 text-left shadow-lg'
           >
-            <span className='-top-1.5 absolute left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] border-general-border border-t border-l bg-popover-popover' />
+            <span
+              className={cn(
+                'absolute size-2.5 rotate-45 rounded-[2px] border-general-border bg-popover-popover',
+                side === 'right'
+                  ? '-left-1.5 top-5 -translate-y-1/2 border-b border-l'
+                  : '-top-1.5 left-1/2 -translate-x-1/2 border-t border-l'
+              )}
+            />
             {head}
             <button
               type='button'

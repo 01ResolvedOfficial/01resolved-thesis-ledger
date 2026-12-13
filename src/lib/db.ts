@@ -1,4 +1,10 @@
+import net from 'node:net';
 import pg from 'pg';
+
+// Node tries each of the database host's addresses for only 250 ms by default. A first connection
+// to Neon takes longer, so every attempt timed out (ETIMEDOUT) and the first page after a start
+// failed. Give each attempt 2 s.
+net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
 
 // Postgres returns numeric as string; theses keep targets as exact strings, so
 // leave the parsing to the repository.

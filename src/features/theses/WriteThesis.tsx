@@ -437,18 +437,8 @@ export function WriteThesis({
             <div className='flex flex-col items-stretch justify-start gap-2'>
               <StatRow label='Today'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
               <StatRow label='Needs'>
-                {move !== null ? (
-                  <span
-                    className={cn(
-                      move > 0 && 'text-semantic-success-foreground',
-                      move < 0 && 'text-semantic-error-foreground'
-                    )}
-                  >
-                    {pct(move, true)}
-                  </span>
-                ) : (
-                  '—'
-                )}
+                {/* A distance to the target, not a gain: left uncoloured. */}
+                {move !== null ? pct(move, true) : '—'}
               </StatRow>
               <StatRow label='Hit rate'>
                 {replay && targetUsd && horizon !== null ? (

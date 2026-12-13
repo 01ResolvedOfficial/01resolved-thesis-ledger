@@ -99,6 +99,7 @@ export function ReplayView({
             <SectionTitle>Replay a Call</SectionTitle>
             <InfoTip
               title='Replay a Call'
+              side='bottom'
               summary='Tests a call as if it had been posted on an earlier date.'
               sections={[
                 {
