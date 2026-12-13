@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SwapTotals } from '@/adapters/market-data';
-import { pnlAt, position } from '@/lib/pnl';
+import { pnlAt, position, tradePnl } from '@/lib/pnl';
 
 const swaps = (s: Partial<SwapTotals>): SwapTotals => ({
   boughtAmount: 0,
@@ -107,5 +107,22 @@ describe('position, partial cost coverage', () => {
     });
     expect(p.costKnown).toBe(0);
     expect(p.realisedUsd).toBeCloseTo(1);
+  });
+});
+
+describe('tradePnl', () => {
+  it('marks a buy to the given price', () => {
+    expect(tradePnl({ side: 'buy', amount: 100, priceUsd: 0.2 }, 0.3, null)).toBeCloseTo(10);
+    expect(tradePnl({ side: 'buy', amount: 100, priceUsd: 0.2 }, 0.1, 0.5)).toBeCloseTo(-10);
+  });
+
+  it('measures a sell against the average buy price', () => {
+    expect(tradePnl({ side: 'sell', amount: 50, priceUsd: 0.4 }, 0.1, 0.2)).toBeCloseTo(10);
+    expect(tradePnl({ side: 'sell', amount: 50, priceUsd: 0.1 }, 0.9, 0.2)).toBeCloseTo(-5);
+  });
+
+  it('is unknown, never zero, without the price it needs', () => {
+    expect(tradePnl({ side: 'buy', amount: 100, priceUsd: 0.2 }, null, 0.2)).toBeNull();
+    expect(tradePnl({ side: 'sell', amount: 100, priceUsd: 0.2 }, 0.3, null)).toBeNull();
   });
 });

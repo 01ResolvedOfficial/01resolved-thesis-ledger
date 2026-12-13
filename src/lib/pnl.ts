@@ -3,7 +3,7 @@
 // arrived any other way (transfers, airdrops) have no cost, are never priced
 // at zero, and lower `costKnown` instead. Sells use up known-cost tokens first.
 
-import type { SwapTotals } from '@/adapters/market-data';
+import type { SwapTotals, Trade } from '@/adapters/market-data';
 import type { IcoAllocation } from '@/adapters/project-data';
 
 export interface Position {
@@ -59,4 +59,17 @@ export function pnlAt(
 ): { usd: number; pct: number } | null {
   if (p.avgBuyUsd === null || p.avgBuyUsd === 0 || p.knownAmount === 0) return null;
   return { usd: p.knownAmount * (priceUsd - p.avgBuyUsd), pct: priceUsd / p.avgBuyUsd - 1 };
+}
+
+/**
+ * One trade's PnL. A buy is marked to `priceUsd` (today, or the price at check); a sell is measured
+ * against the average buy price. Null when the price it needs is unknown, never zero.
+ */
+export function tradePnl(
+  trade: Pick<Trade, 'side' | 'amount' | 'priceUsd'>,
+  priceUsd: number | null,
+  avgBuyUsd: number | null
+): number | null {
+  if (trade.side === 'buy') return priceUsd === null ? null : trade.amount * (priceUsd - trade.priceUsd);
+  return avgBuyUsd === null ? null : trade.amount * (trade.priceUsd - avgBuyUsd);
 }

@@ -186,7 +186,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
                     <span style={{ fontSize: 15, fontWeight: 400, color: c.subtle }}>{data.hitRate.detail}</span>
                   </div>
                 ) : (
-                  'No calls checked'
+                  'Unknown'
                 )
               )}
             </div>
