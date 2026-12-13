@@ -54,6 +54,8 @@ const projects: ProjectDataAdapter = {
           fdvUsd: null,
           navAsUsd: null,
           premiumPct: null,
+          url: null,
+          socials: [],
         }
       : null,
   navChart: async () => ({ history: [], projected: [], markets: [] }),

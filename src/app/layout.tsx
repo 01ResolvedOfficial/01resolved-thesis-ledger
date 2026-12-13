@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { AnnounceBanner } from '@/features/theses/AnnounceBanner';
 import { SiteFooter, SiteHeader } from '@/features/theses/SiteHeader';
+import { siteHref } from '@/lib/site';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -20,6 +22,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className='flex min-h-screen flex-col bg-background font-open-sauce-one antialiased'>
+        <AnnounceBanner homeHref={siteHref('/')} />
         <SiteHeader />
         <div className='flex flex-1 flex-col'>{children}</div>
         <SiteFooter />

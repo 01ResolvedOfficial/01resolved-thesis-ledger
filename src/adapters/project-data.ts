@@ -9,11 +9,28 @@ export interface ProjectSummary {
   readonly imageUrl: string | null;
 }
 
+export type ProjectSocialType =
+  | 'x'
+  | 'youtube'
+  | 'discord'
+  | 'github'
+  | 'website'
+  | 'telegram'
+  | 'fundraise_page'
+  | 'docs';
+
+export interface ProjectSocial {
+  readonly type: ProjectSocialType;
+  readonly value: string;
+}
+
 export interface Project extends ProjectSummary {
   readonly mint: string;
   readonly fdvUsd: number | null;
   readonly navAsUsd: number | null;
   readonly premiumPct: number | null;
+  readonly url: string | null;
+  readonly socials: readonly ProjectSocial[];
 }
 
 /** One NAV/AS snapshot. `at` is an ISO timestamp. */

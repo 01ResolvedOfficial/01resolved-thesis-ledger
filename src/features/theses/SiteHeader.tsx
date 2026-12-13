@@ -1,6 +1,7 @@
 import { siteHref } from '@/lib/site';
 import { Mark, Wordmark } from './Brand';
-import { Search } from './icons';
+import { LogIn, Search } from './icons';
+import { MobileNav } from './MobileNav';
 import { ThemeToggle } from './ThemeToggle';
 
 // The 01Resolved top bar. Its links stay on the host serving this page, so staging stays on staging.
@@ -15,15 +16,30 @@ export function SiteHeader() {
     <header className='sticky top-0 z-100 h-16 bg-black py-4 dark:shadow-[inset_0_-1px_0_#1f1f1f]'>
       <div className='container flex flex-nowrap items-center justify-between gap-1'>
         <div className='flex shrink-0 flex-nowrap items-center gap-4'>
-          <a
-            href={siteHref('/')}
-            className='inline-flex items-center gap-1 text-white sm:gap-2'
-            aria-label='01Resolved'
-          >
-            <Mark className='h-8 w-4 overflow-visible md:h-9 md:w-4.5' />
-            <Wordmark className='h-3.5 w-24 sm:w-28 md:h-4 md:w-31' />
-          </a>
-          <nav className='hidden flex-nowrap items-center gap-0 lg:flex xl:gap-4'>
+          <div className='flex items-center gap-0.5'>
+            <MobileNav
+              links={links}
+              homeHref={siteHref('/')}
+              searchHref={siteHref('/ownership-coins')}
+              signInHref={siteHref('/')}
+              footerHrefs={{
+                about: siteHref('/about'),
+                pricing: siteHref('/pricing'),
+                docs: siteHref('/docs'),
+                privacy: siteHref('/privacy-policy'),
+                terms: siteHref('/terms-of-service'),
+              }}
+            />
+            <a
+              href={siteHref('/')}
+              className='inline-flex items-center gap-1 text-white sm:gap-2'
+              aria-label='01Resolved'
+            >
+              <Mark className='h-8 w-4 overflow-visible md:h-9 md:w-4.5' />
+              <Wordmark className='h-3.5 w-24 max-[380px]:w-21 sm:w-28 md:h-4 md:w-31' />
+            </a>
+          </div>
+          <nav className='hidden flex-nowrap items-center gap-0 min-[68rem]:flex xl:gap-4'>
             {links.map((link) => (
               <a key={link.href} href={link.href} className='group px-2 py-1 xl:px-4 xl:py-2'>
                 <span className='font-medium text-[#e5e5e5] text-sm leading-normal transition-opacity duration-200 ease-in-out group-hover:opacity-50'>
@@ -44,8 +60,9 @@ export function SiteHeader() {
           <ThemeToggle />
           <a
             href={siteHref('/')}
-            className='inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-[#F5F5F5] px-4 py-2 font-medium text-[#0A0A0A] text-sm shadow-xs transition-all hover:bg-[rgba(245,245,245,0.5)]'
+            className='inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#F5F5F5] px-4 py-2 font-medium text-[#0A0A0A] text-sm shadow-xs transition-all hover:bg-[rgba(245,245,245,0.5)]'
           >
+            <LogIn className='hidden size-4 text-[#0A0A0A] md:block' />
             Sign In
           </a>
         </div>

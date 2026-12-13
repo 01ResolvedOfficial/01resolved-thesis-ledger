@@ -1,10 +1,9 @@
 'use client';
 
-// 01resolved.com's Snapshot button and share dialog, for one thesis: pick a theme, copy the image or the
-// link, or post to X. The link itself unfurls as the same image, as the page's preview.
-import { Camera } from 'lucide-react';
+// 01resolved.com's Snapshot button and share dialog: pick a theme, copy the image or the link, or post to X.
+// Thesis links unfurl as the same image; project images come from the main app's snapshot BFF.
 import { useEffect, useState } from 'react';
-import { Check, Copy } from './icons';
+import { Camera, Check, Copy } from './icons';
 import { Modal } from './Modal';
 import { buttonClass, cn, inputClass, PillChoice } from './ui';
 
@@ -20,7 +19,23 @@ const XLogo = () => (
   </svg>
 );
 
-export function Snapshot({ imagePath, shareText }: { imagePath: string; shareText: string }) {
+export function Snapshot({
+  imagePath,
+  shareText,
+  title = 'Share Thesis Snapshot',
+  imageAlt = 'Thesis snapshot',
+  downloadName = 'thesis-snapshot.png',
+  buttonSize = 'sm',
+  className,
+}: {
+  imagePath: string;
+  shareText: string;
+  title?: string;
+  imageAlt?: string;
+  downloadName?: string;
+  buttonSize?: 'default' | 'sm';
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>('dark');
   const [loaded, setLoaded] = useState(false);
@@ -34,7 +49,7 @@ export function Snapshot({ imagePath, shareText }: { imagePath: string; shareTex
     setTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark');
   }, [open]);
 
-  const src = `${imagePath}?theme=${theme}`;
+  const src = `${imagePath}${imagePath.includes('?') ? '&' : '?'}theme=${theme}`;
   const flash = (what: 'link' | 'image') => {
     setCopied(what);
     setTimeout(() => setCopied(null), 2000);
@@ -55,25 +70,26 @@ export function Snapshot({ imagePath, shareText }: { imagePath: string; shareTex
     } catch {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(await blob);
-      a.download = 'thesis-snapshot.png';
+      a.download = downloadName;
       a.click();
       URL.revokeObjectURL(a.href);
     }
   };
 
   const shareOnX = () => {
-    const q = new URLSearchParams({ text: shareText, url: link });
+    const q = new URLSearchParams({ url: link });
+    if (shareText) q.set('text', shareText);
     window.open(`https://x.com/intent/post?${q}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
     <>
-      <button type='button' onClick={() => setOpen(true)} className={buttonClass('outline', 'sm')}>
+      <button type='button' onClick={() => setOpen(true)} className={buttonClass('outline', buttonSize, className)}>
         <Camera />
         Snapshot
       </button>
       {open && (
-        <Modal title='Share Thesis Snapshot' onClose={() => setOpen(false)} wide>
+        <Modal title={title} onClose={() => setOpen(false)} wide>
           <PillChoice
             name='snapshot-theme'
             options={THEME_OPTIONS}
@@ -89,7 +105,7 @@ export function Snapshot({ imagePath, shareText }: { imagePath: string; shareTex
             <img
               key={src}
               src={src}
-              alt='Thesis snapshot'
+              alt={imageAlt}
               onLoad={() => setLoaded(true)}
               className={cn('size-full object-cover transition-opacity', loaded ? 'opacity-100' : 'opacity-0')}
             />

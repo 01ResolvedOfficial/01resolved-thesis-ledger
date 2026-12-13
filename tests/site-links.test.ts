@@ -14,6 +14,11 @@ const project = {
   fdvUsd: null,
   navAsUsd: null,
   premiumPct: null,
+  url: 'https://umbra.network',
+  socials: [
+    { type: 'x' as const, value: 'https://x.com/UmbraPrivacy' },
+    { type: 'github' as const, value: 'https://github.com/umbraprivacy' },
+  ],
 };
 
 describe('same-site links', () => {
@@ -34,6 +39,7 @@ describe('same-site links', () => {
     const html = `${renderToStaticMarkup(createElement(SiteHeader))}${renderToStaticMarkup(createElement(SiteFooter))}`;
 
     expect(html).not.toContain('https://01resolved.com');
+    expect(html).toContain('aria-label="Open navigation menu"');
     for (const path of [
       '/ownership-coins',
       '/decision-markets',
@@ -62,6 +68,11 @@ describe('same-site links', () => {
       '/umbra/theses',
     ]) {
       expect(html).toContain(`href="${path}"`);
+    }
+    expect(html).toContain('Snapshot');
+    expect(html).toContain('M5.00769 2.61646');
+    for (const href of ['https://umbra.network', 'https://x.com/UmbraPrivacy', 'https://github.com/umbraprivacy']) {
+      expect(html).toContain(`href="${href}"`);
     }
   });
 });
