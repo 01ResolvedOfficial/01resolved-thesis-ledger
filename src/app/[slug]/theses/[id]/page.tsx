@@ -1,4 +1,4 @@
-import { CalendarCheck, Coins, History, Radio, Receipt, Target, Wallet } from 'lucide-react';
+import { CalendarCheck, Clock, Coins, History, Radio, Receipt, Target, Wallet } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
 import {
@@ -23,6 +23,8 @@ import {
   cn,
   Muted,
   num,
+  PillLink,
+  PillTabs,
   Rule,
   StatRow,
   Table,
@@ -49,10 +51,12 @@ export default async function ThesisPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ trades?: string }>;
+  searchParams: Promise<{ tab?: string; trades?: string }>;
 }) {
   const { slug, id } = await params;
-  const allTrades = (await searchParams).trades === 'all';
+  const query = await searchParams;
+  const tab = query.tab === 'trades' ? 'trades' : 'thesis';
+  const allTrades = query.trades === 'all';
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
@@ -88,6 +92,14 @@ export default async function ThesisPage({
       ? {
           usd: t.holdingAtPost * t.costKnownAtPost * (target - t.avgBuyAtPost),
           pct: target / t.avgBuyAtPost - 1,
+        }
+      : null;
+
+  const atPost =
+    known && t.avgBuyAtPost !== null
+      ? {
+          usd: t.holdingAtPost * t.costKnownAtPost * (t.priceAtPost - t.avgBuyAtPost),
+          pct: t.priceAtPost / t.avgBuyAtPost - 1,
         }
       : null;
 
@@ -127,25 +139,6 @@ export default async function ThesisPage({
 
       <div className='grid grid-cols-1 gap-4 lg:grid-cols-10'>
         <div className='col-span-1 flex flex-col gap-4 lg:col-span-7'>
-          <Card className='flex flex-col gap-4'>
-            <ThesisText
-              body={t.body}
-              imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
-              vars={Object.fromEntries(
-                (t.figures?.values ?? []).map((f) => [
-                  f.id,
-                  { label: f.label, value: figure(f), note: `${f.label} at posting: ${figure(f)}` },
-                ])
-              )}
-            />
-            {t.figures && (
-              <>
-                <Rule />
-                <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>
-              </>
-            )}
-          </Card>
-
           <Card>
             <CallChart
               chart={chart}
@@ -157,43 +150,80 @@ export default async function ThesisPage({
             />
           </Card>
 
-          {rows.length > 0 && (
+          <PillTabs>
+            <PillLink href={`/${slug}/theses/${t.id}`} active={tab === 'thesis'}>
+              Thesis
+            </PillLink>
+            <PillLink href={`/${slug}/theses/${t.id}?tab=trades`} active={tab === 'trades'}>
+              Trades {trades === null ? '' : trades.length}
+            </PillLink>
+          </PillTabs>
+
+          {tab === 'thesis' ? (
             <Card className='flex flex-col gap-4'>
-              <CardLabel>Author&apos;s trades in {t.symbol}</CardLabel>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Date</Th>
-                    <Th>Side</Th>
-                    <Th className='text-right'>Amount</Th>
-                    <Th className='text-right'>Price</Th>
-                    <Th className='text-right'>Value</Th>
-                    <Th className='text-right'>Venue</Th>
-                  </tr>
-                </thead>
-                <tbody className='[&_tr:last-child]:border-0'>
-                  {rows.map((tr) => (
-                    <Tr key={tr.txHash}>
-                      <Td>
-                        <a href={`https://solscan.io/tx/${tr.txHash}`} className='hover:underline'>
-                          {date(tr.at)}
-                        </a>
-                      </Td>
-                      <Td className={toneText[tr.side === 'buy' ? 'positive' : 'negative']}>
-                        {tr.side === 'buy' ? 'Buy' : 'Sell'}
-                      </Td>
-                      <Td className={num}>
-                        {amount(tr.amount)} {t.symbol}
-                      </Td>
-                      <Td className={num}>{usd(tr.priceUsd)}</Td>
-                      <Td className={cn(num, 'font-medium')}>{usd(tr.valueUsd)}</Td>
-                      <Td className='text-right'>{tr.venue}</Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
+              <ThesisText
+                body={t.body}
+                imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
+                vars={Object.fromEntries(
+                  (t.figures?.values ?? []).map((f) => [
+                    f.id,
+                    { label: f.label, value: figure(f), note: `${f.label} at posting: ${figure(f)}` },
+                  ])
+                )}
+              />
+              {t.figures && (
+                <>
+                  <Rule />
+                  <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>
+                </>
+              )}
+            </Card>
+          ) : (
+            <Card className='flex flex-col gap-4'>
+              <div className='flex flex-wrap items-baseline justify-between gap-2'>
+                <CardLabel>Thesis wallet&apos;s trades in {t.symbol}</CardLabel>
+                <Muted>From 30 days before posting. {since} since posting.</Muted>
+              </div>
+              {trades === null ? (
+                <Muted>Trades could not be loaded right now.</Muted>
+              ) : rows.length === 0 ? (
+                <Muted>No swaps in the 30 days before posting or since.</Muted>
+              ) : (
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>Date</Th>
+                      <Th>Side</Th>
+                      <Th className='text-right'>Amount</Th>
+                      <Th className='text-right'>Price</Th>
+                      <Th className='text-right'>Value</Th>
+                      <Th className='text-right'>Venue</Th>
+                    </tr>
+                  </thead>
+                  <tbody className='[&_tr:last-child]:border-0'>
+                    {rows.map((tr) => (
+                      <Tr key={tr.txHash}>
+                        <Td>
+                          <a href={`https://solscan.io/tx/${tr.txHash}`} className='hover:underline'>
+                            {date(tr.at)}
+                          </a>
+                        </Td>
+                        <Td className={toneText[tr.side === 'buy' ? 'positive' : 'negative']}>
+                          {tr.side === 'buy' ? 'Buy' : 'Sell'}
+                        </Td>
+                        <Td className={num}>
+                          {amount(tr.amount)} {t.symbol}
+                        </Td>
+                        <Td className={num}>{usd(tr.priceUsd)}</Td>
+                        <Td className={cn(num, 'font-medium')}>{usd(tr.valueUsd)}</Td>
+                        <Td className='text-right'>{tr.venue}</Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
               {trades && trades.length > TRADE_ROWS && !allTrades && (
-                <TextLink href={`/${slug}/theses/${t.id}?trades=all`} className='w-fit font-medium text-sm'>
+                <TextLink href={`/${slug}/theses/${t.id}?tab=trades&trades=all`} className='w-fit font-medium text-sm'>
                   Show all {trades.length} trades
                 </TextLink>
               )}
@@ -265,19 +295,32 @@ export default async function ThesisPage({
           </Card>
 
           <Card className='flex flex-col gap-3'>
-            <CardLabel>Author at posting</CardLabel>
+            <CardLabel>Thesis Wallet</CardLabel>
             <div className='flex flex-col gap-2.5'>
-              <StatRow label='Held' icon={<Coins />}>
+              <StatRow label='Wallet' icon={<Wallet />}>
+                <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
+                  {shortKey(t.wallet)}
+                </a>
+              </StatRow>
+              <StatRow label='Held at posting' icon={<Coins />}>
                 {amount(t.holdingAtPost)} {t.symbol}
               </StatRow>
               {t.holdingAtPost > 0 && (
                 <>
+                  <StatRow label='Value at posting' icon={<Coins />}>
+                    {usd(t.holdingAtPost * t.priceAtPost)}
+                  </StatRow>
                   <StatRow label='Avg. buy price' icon={<Receipt />}>
                     {t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)}
                   </StatRow>
                   <StatRow label='Cost known for' icon={<Receipt />}>
                     {share(t.costKnownAtPost)} of holding
                   </StatRow>
+                  {atPost && (
+                    <StatRow label='PnL at posting' icon={<Clock />}>
+                      <Pnl usd={atPost.usd} ofCost={atPost.pct} />
+                    </StatRow>
+                  )}
                   {atTarget && (
                     <StatRow label='PnL if it hits' icon={<Target />}>
                       <Pnl usd={atTarget.usd} ofCost={atTarget.pct} />
@@ -293,11 +336,6 @@ export default async function ThesisPage({
 
           <Card className='flex flex-col gap-3'>
             <CardLabel>Signature</CardLabel>
-            <StatRow label='Wallet' icon={<Wallet />}>
-              <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
-                {shortKey(t.wallet)}
-              </a>
-            </StatRow>
             <details>
               <summary className={cn(TEXT, 'cursor-pointer text-general-hyperlink text-sm')}>Signed message</summary>
               <pre className='mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-general-background-alt p-3 font-open-sauce-one text-xs leading-normal'>

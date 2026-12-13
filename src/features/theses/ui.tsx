@@ -141,7 +141,8 @@ const PillLabel = ({ active, children }: { active: boolean; children: ReactNode 
 );
 
 export const PillLink = ({ href, active, children }: { href: string; active: boolean; children: ReactNode }) => (
-  <Link href={href} aria-current={active ? 'page' : undefined} className={pillItem}>
+  // Switching a tab keeps the reader where they are on the page.
+  <Link href={href} scroll={false} aria-current={active ? 'page' : undefined} className={pillItem}>
     <PillLabel active={active}>{children}</PillLabel>
   </Link>
 );

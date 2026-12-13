@@ -57,13 +57,8 @@ const marketColor = (status: string): string =>
 const signedPct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Number(Math.abs(n).toFixed(2))}%`;
 
 const DAY_MS = 86_400_000;
-const RANGES = [
-  { key: '1D', days: 1 },
-  { key: '1W', days: 7 },
-  { key: '1M', days: 31 },
-  { key: '3M', days: 92 },
-  { key: 'All', days: null },
-] as const;
+/** The chart opens on the month before the call; the timeline below moves the window. */
+const OPEN_DAYS = 31;
 
 // Colours of 01resolved.com's NAV chart; the neutral ones follow its light and dark chart tokens.
 const C = {
@@ -309,17 +304,15 @@ export function CallChart({
   const points = chart.points;
   const [layers, setLayers] = useState(LAYERS);
   const flip = (k: keyof Layers) => () => setLayers((l) => ({ ...l, [k]: !l[k] }));
-  const [range, setRange] = useState<(typeof RANGES)[number]['key'] | null>('1M');
   const [picked, setPicked] = useState<Window | null>(null);
-  const days = RANGES.find((r) => r.key === range)?.days ?? null;
   const first = points[0]?.t ?? startMs;
   const forecastPoints = points.filter((p) => p.projNav !== undefined);
   const forecastEnd = forecastPoints[forecastPoints.length - 1]?.t ?? 0;
   // While writing, leave three months ahead so there is room to pick a check date. The forecast,
   // when shown, stretches the chart to its last month, as on 01resolved.com.
   const end = Math.max(checkMs ?? 0, todayMs + (pick ? 92 * DAY_MS : 0), layers.forecast ? forecastEnd : 0) + DAY_MS;
-  const preset = { from: days === null ? first : Math.max(first, Math.min(startMs, todayMs) - days * DAY_MS), to: end };
-  const win = picked && range === null ? moveWindow(picked, 0, 'pan', first, end, 0) : preset;
+  const preset = { from: Math.max(first, Math.min(startMs, todayMs) - OPEN_DAYS * DAY_MS), to: end };
+  const win = picked ? moveWindow(picked, 0, 'pan', first, end, 0) : preset;
   const { from, to } = win;
   const shown = points.filter((p) => p.t >= from && p.t <= to);
   const rows = toRows(shown);
@@ -374,36 +367,12 @@ export function CallChart({
 
   return (
     <div className='flex flex-1 flex-col gap-4'>
-      <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
-        <div className='flex'>
-          <div className='flex h-9 flex-none overflow-x-scroll rounded-[0.75rem] bg-general-accent p-0.75 shadow-[0rem_0rem_1.25rem_.125rem_rgba(185_185_185_0.25)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type='button'
-                aria-pressed={range === r.key}
-                onClick={() => {
-                  setRange(r.key);
-                  setPicked(null);
-                }}
-                className='relative z-0 flex flex-1 cursor-pointer items-center justify-center rounded-lg px-2.5 py-1.5 transition-all'
-              >
-                <p
-                  className={cn(
-                    'whitespace-nowrap font-medium font-open-sauce-one text-sm leading-normal',
-                    range === r.key ? 'text-general-foreground' : 'text-general-muted-foreground'
-                  )}
-                >
-                  {r.key}
-                </p>
-                {range === r.key && <div className='absolute z-[-1] h-full w-full rounded-lg bg-general-background' />}
-              </button>
-            ))}
-          </div>
+      {(pick || action) && (
+        <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
+          {pick && <Steps step={pick.step} />}
+          {action}
         </div>
-        {pick && <Steps step={pick.step} />}
-        {action}
-      </div>
+      )}
 
       <div ref={box} className='relative flex flex-1 font-open-sauce-one' style={{ minHeight: MIN_HEIGHT }}>
         <div className='relative min-w-0 flex-1'>
@@ -466,7 +435,7 @@ export function CallChart({
                   />
                 )}
                 {checkMs !== null && (
-                  <ReferenceLine x={checkMs} stroke={C.call} label={marker('Target date', 'insideTopRight')} />
+                  <ReferenceLine x={checkMs} stroke={C.call} label={marker('Target', 'insideTopRight')} />
                 )}
                 {markets.map((m) => (
                   <ReferenceLine
@@ -681,16 +650,7 @@ export function CallChart({
         )}
       </div>
 
-      <Timeline
-        points={points}
-        min={first}
-        max={end}
-        win={win}
-        onChange={(w) => {
-          setRange(null);
-          setPicked(w);
-        }}
-      />
+      <Timeline points={points} min={first} max={end} win={win} onChange={setPicked} />
     </div>
   );
 }
