@@ -26,6 +26,7 @@ import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartData } from './CallChart';
 import { DatePicker } from './DatePicker';
 import { amount, date, figure, pct, share, shortKey, target as targetText, usd } from './format';
+import { Modal } from './Modal';
 import { HitRate, Pnl, replayHref } from './parts';
 import { BODY_MAX, ThesisEditor, type VariableOption } from './ThesisEditor';
 import {
@@ -46,7 +47,7 @@ import {
   Tr,
   textareaClass,
 } from './ui';
-import { Modal, WalletPicker } from './Wallets';
+import { WalletPicker } from './Wallets';
 
 interface Live {
   readonly position: Position;

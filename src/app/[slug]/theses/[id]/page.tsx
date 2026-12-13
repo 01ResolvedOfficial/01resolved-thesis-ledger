@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Coins, Fingerprint, History, Receipt, Target, Wallet } from 'lucide-react';
+import { Clock, Coins, Fingerprint, History, Receipt, Target, Wallet } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
 import {
@@ -15,6 +15,7 @@ import {
 } from '@/features/theses/format';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
+import { SignedMessage } from '@/features/theses/SignedMessage';
 import { ThesisText } from '@/features/theses/ThesisText';
 import {
   BackLink,
@@ -177,7 +178,7 @@ export default async function ThesisPage({
                   ? `Scored at ${usd(t.result.priceAtCheck)}`
                   : now === null
                     ? 'Today’s price is not available'
-                    : `${pct(requiredMove(now, target), true)} from today`}
+                    : `${pct(requiredMove(now, target), true)} from target`}
               </p>
             </div>
             <Rule />
@@ -205,7 +206,7 @@ export default async function ThesisPage({
             {/* The author's record across every token: the first thing to weigh before the call itself. */}
             <div className='flex items-end justify-between gap-3'>
               <div className='flex flex-col gap-0.5'>
-                <Muted>Track record</Muted>
+                <Muted>Hit rate</Muted>
                 <span className={cn(TEXT, 'font-medium text-2xl text-general-foreground tabular-nums')}>
                   {record && record.checked > 0 ? share(record.hits / record.checked) : '—'}
                 </span>
@@ -275,20 +276,7 @@ export default async function ThesisPage({
                 </span>
               </StatRow>
             </div>
-            <details className='group'>
-              <summary
-                className={cn(
-                  TEXT,
-                  'flex cursor-pointer list-none items-center gap-1 text-general-hyperlink text-sm [&::-webkit-details-marker]:hidden'
-                )}
-              >
-                <ChevronRight className='size-3.5 transition-transform group-open:rotate-90' />
-                View signed message
-              </summary>
-              <pre className='mt-2 whitespace-pre-wrap rounded-md bg-general-background-alt p-3 font-open-sauce-one text-xs leading-relaxed [overflow-wrap:anywhere]'>
-                {t.message}
-              </pre>
-            </details>
+            <SignedMessage message={t.message} />
           </Card>
         </div>
       </div>
