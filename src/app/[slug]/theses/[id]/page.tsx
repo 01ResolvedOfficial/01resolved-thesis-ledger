@@ -143,87 +143,93 @@ export default async function ThesisPage({
             />
           </Card>
 
-          <PillTabs>
-            <PillLink href={`/${slug}/theses/${t.id}`} active={tab === 'thesis'}>
-              Thesis
-            </PillLink>
-            <PillLink href={`/${slug}/theses/${t.id}?tab=trades`} active={tab === 'trades'}>
-              Trades {trades?.length ? trades.length : ''}
-            </PillLink>
-          </PillTabs>
+          {/* One box: the tabs switch only what is inside it. */}
+          <Card className='flex flex-col gap-4'>
+            <PillTabs>
+              <PillLink href={`/${slug}/theses/${t.id}`} active={tab === 'thesis'}>
+                Thesis
+              </PillLink>
+              <PillLink href={`/${slug}/theses/${t.id}?tab=trades`} active={tab === 'trades'}>
+                Trades {trades?.length ? trades.length : ''}
+              </PillLink>
+            </PillTabs>
 
-          {tab === 'thesis' ? (
-            <Card className='flex flex-col gap-4'>
-              <ThesisText
-                body={t.body}
-                imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
-                vars={Object.fromEntries(
-                  (t.figures?.values ?? []).map((f) => [
-                    f.id,
-                    { label: f.label, value: figure(f), when: stamp(t.figures?.at ?? t.postedAt) },
-                  ])
+            {tab === 'thesis' ? (
+              <>
+                <ThesisText
+                  body={t.body}
+                  imageSrc={(h) => `/${slug}/theses/api/images/${h}`}
+                  vars={Object.fromEntries(
+                    (t.figures?.values ?? []).map((f) => [
+                      f.id,
+                      { label: f.label, value: figure(f), when: stamp(t.figures?.at ?? t.postedAt) },
+                    ])
+                  )}
+                />
+                {t.figures && (
+                  <>
+                    <Rule />
+                    <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>
+                  </>
                 )}
-              />
-              {t.figures && (
-                <>
-                  <Rule />
-                  <Muted>01Resolved Data as of posting, {stamp(t.figures.at)}</Muted>
-                </>
-              )}
-            </Card>
-          ) : (
-            <Card className='flex flex-col gap-4'>
-              <div className='flex flex-wrap items-baseline justify-between gap-2'>
-                <CardLabel>
-                  @{t.handle}&apos;s trades in {t.symbol}
-                </CardLabel>
-                <Muted>From 30 days before posting. {since} since posting.</Muted>
-              </div>
-              {trades === null ? (
-                <Muted>Trades could not be loaded right now.</Muted>
-              ) : rows.length === 0 ? (
-                <Muted>No swaps in the 30 days before posting or since.</Muted>
-              ) : (
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Date</Th>
-                      <Th>Side</Th>
-                      <Th className='text-right'>Amount</Th>
-                      <Th className='text-right'>Price</Th>
-                      <Th className='text-right'>Value</Th>
-                      <Th className='text-right'>Venue</Th>
-                    </tr>
-                  </thead>
-                  <tbody className='[&_tr:last-child]:border-0'>
-                    {rows.map((tr) => (
-                      <Tr key={tr.txHash}>
-                        <Td>
-                          <a href={`https://solscan.io/tx/${tr.txHash}`} className='hover:underline'>
-                            {date(tr.at)}
-                          </a>
-                        </Td>
-                        <Td className={toneText[tr.side === 'buy' ? 'positive' : 'negative']}>
-                          {tr.side === 'buy' ? 'Buy' : 'Sell'}
-                        </Td>
-                        <Td className={num}>
-                          {amount(tr.amount)} {t.symbol}
-                        </Td>
-                        <Td className={num}>{usd(tr.priceUsd)}</Td>
-                        <Td className={cn(num, 'font-medium')}>{usd(tr.valueUsd)}</Td>
-                        <Td className='text-right'>{tr.venue}</Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </Table>
-              )}
-              {trades && trades.length > TRADE_ROWS && !allTrades && (
-                <TextLink href={`/${slug}/theses/${t.id}?tab=trades&trades=all`} className='w-fit font-medium text-sm'>
-                  Show all {trades.length} trades
-                </TextLink>
-              )}
-            </Card>
-          )}
+              </>
+            ) : (
+              <>
+                <div className='flex flex-wrap items-baseline justify-between gap-2'>
+                  <CardLabel>
+                    @{t.handle}&apos;s trades in {t.symbol}
+                  </CardLabel>
+                  <Muted>From 30 days before posting. {since} since posting.</Muted>
+                </div>
+                {trades === null ? (
+                  <Muted>Trades could not be loaded right now.</Muted>
+                ) : rows.length === 0 ? (
+                  <Muted>No swaps in the 30 days before posting or since.</Muted>
+                ) : (
+                  <Table>
+                    <thead>
+                      <tr>
+                        <Th>Date</Th>
+                        <Th>Side</Th>
+                        <Th className='text-right'>Amount</Th>
+                        <Th className='text-right'>Price</Th>
+                        <Th className='text-right'>Value</Th>
+                        <Th className='text-right'>Venue</Th>
+                      </tr>
+                    </thead>
+                    <tbody className='[&_tr:last-child]:border-0'>
+                      {rows.map((tr) => (
+                        <Tr key={tr.txHash}>
+                          <Td>
+                            <a href={`https://solscan.io/tx/${tr.txHash}`} className='hover:underline'>
+                              {date(tr.at)}
+                            </a>
+                          </Td>
+                          <Td className={toneText[tr.side === 'buy' ? 'positive' : 'negative']}>
+                            {tr.side === 'buy' ? 'Buy' : 'Sell'}
+                          </Td>
+                          <Td className={num}>
+                            {amount(tr.amount)} {t.symbol}
+                          </Td>
+                          <Td className={num}>{usd(tr.priceUsd)}</Td>
+                          <Td className={cn(num, 'font-medium')}>{usd(tr.valueUsd)}</Td>
+                          <Td className='text-right'>{tr.venue}</Td>
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+                {trades && trades.length > TRADE_ROWS && !allTrades && (
+                  <TextLink
+                    href={`/${slug}/theses/${t.id}?tab=trades&trades=all`}
+                    className='w-fit font-medium text-sm'
+                  >
+                    Show all {trades.length} trades
+                  </TextLink>
+                )}
+              </>
+            )}
+          </Card>
         </div>
 
         <div className='col-span-1 flex flex-col gap-4 lg:col-span-3'>
