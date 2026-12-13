@@ -16,6 +16,9 @@ export interface Sparkline {
   /** The price at posting, as a dot. */
   readonly postedX: number;
   readonly postedY: number;
+  /** The latest price, as a dot. */
+  readonly lastX: number;
+  readonly lastY: number;
 }
 
 const r = (n: number) => Math.round(n * 10) / 10;
@@ -48,5 +51,7 @@ export function sparkline(
     endX: x(range.endMs),
     postedX: x(range.startMs),
     postedY: y(prices.posted),
+    lastX: x(last.t),
+    lastY: y(last.usd),
   };
 }
