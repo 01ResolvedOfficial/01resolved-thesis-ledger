@@ -50,18 +50,19 @@ flowchart LR
 ### What the wallet signs
 
 ```
-01Resolved Thesis Ledger
-I am publishing this price call. It cannot be edited or deleted.
+Sign to post a thesis on 01Resolved
 
-Token: UMBRA (PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta)
-About: umbra
-Call: price at or above $0.3 on 2027-01-11
-Scored on: CoinGecko price at 00:00 UTC
+You're posting a price call. Once posted, it can't be edited or deleted.
+
+Call: UMBRA at or above $0.3 on Jan 11, 2027
+Scored with: the CoinGecko price at 00:00 UTC that day
 Title: V2 launch re-rates UMBRA
-Thesis SHA-256: <hash of the reasoning>
 Author: @kai
+On: the UMBRA token
+Token address: PRVT6TB7uss3FrUd2D9xs2zqDBsa3GbMJMwCQsgmeta
 Wallet: <public key>
-Posted: 2026-12-12T09:00:00.000Z
+Thesis fingerprint (SHA-256): <hash of the reasoning>
+Posted: Dec 12, 2026, 09:00:00 UTC
 ```
 
 The reasoning is hashed into the message, so the text can't change after signing. A signature older than 5 minutes is refused, and each signature can be used once.
@@ -129,7 +130,7 @@ rewrites: async () => [
 ];
 ```
 
-Set `ASSET_PREFIX=https://thesis.01resolved.com` on the ledger so its scripts, styles and fonts load from its own host.
+Set `SITE_ORIGIN=https://thesis.01resolved.com` so link previews use absolute snapshot URLs, and `ASSET_PREFIX=https://thesis.01resolved.com` so scripts, styles and fonts load from the ledger's own host.
 
 ## Known limits
 
