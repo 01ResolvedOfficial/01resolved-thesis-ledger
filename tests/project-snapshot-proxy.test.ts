@@ -22,7 +22,7 @@ describe('project snapshot proxy', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/png');
     expect(res.headers.get('cache-control')).toBe('public, max-age=300');
-    const upstream = calls[0] as URL;
+    const upstream = new URL(calls[0] as string);
     expect(upstream.origin).toBe('https://01resolved.com');
     expect(upstream.pathname).toBe('/api/share/snapshot');
     expect(upstream.searchParams.get('type')).toBe('dao-project');

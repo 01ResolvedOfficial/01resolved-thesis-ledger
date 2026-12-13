@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const origin = (process.env.RESOLVED_WEB_ORIGIN ?? 'https://01resolved.com').replace(/\/+$/, '');
   const upstream = new URL('/api/share/snapshot', origin);
   upstream.search = new URL(req.url).search;
-  const res = await fetch(upstream, { cache: 'no-store' });
+  const res = await fetch(upstream.href, { cache: 'no-store' });
   const headers = new Headers();
   for (const name of CONTENT_HEADERS) {
     const value = res.headers.get(name);
