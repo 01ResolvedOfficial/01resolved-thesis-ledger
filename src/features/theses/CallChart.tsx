@@ -340,10 +340,14 @@ export function CallChart({
   // The plot fills whatever height its card gives it, never less than MIN_HEIGHT.
   const box = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(MIN_HEIGHT);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const resize = new ResizeObserver(() => setHeight(Math.max(el.clientHeight, MIN_HEIGHT)));
+    const resize = new ResizeObserver(() => {
+      setHeight(Math.max(el.clientHeight, MIN_HEIGHT));
+      setWidth(el.clientWidth);
+    });
     resize.observe(el);
     return () => resize.disconnect();
   }, []);
@@ -428,8 +432,9 @@ export function CallChart({
       : null;
   const pathColor = path && path[1].y < path[0].y ? C.discount : C.premium;
   const data = [...rows, ...forecast];
-  // Under a tenth of the visible range, "Posted" and "Target" would overlap inside the window.
-  const narrow = checkMs !== null && (checkMs - startMs) / (to - from) < 0.1;
+  // A window too narrow for both labels: "Posted" and "Target" would overlap inside it.
+  // Measured in pixels, so a phone's narrower plot splits them too. 48px is the y axis, 8px the right gap.
+  const narrow = checkMs !== null && ((checkMs - startMs) / (to - from)) * (width - 56) < 110;
   const marker = (value: string, position: 'insideTopLeft' | 'insideTopRight') =>
     ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
 
@@ -965,7 +970,7 @@ function Picker({
           />
           <span className={cn(tag, '-translate-y-1/2 right-1')} style={{ top: hover.y }}>
             {usd(hoverLevel)}
-            {priceUsd ? ` · ${pct(requiredMove(priceUsd, hoverLevel), true)}` : ''}
+            {priceUsd ? ` (${pct(requiredMove(priceUsd, hoverLevel), true)})` : ''}
           </span>
         </>
       )}

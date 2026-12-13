@@ -22,7 +22,7 @@ export function VariableTag({ v }: { v: ShownVariable }) {
       >
         {v.value}
       </span>
-      <span className='invisible absolute bottom-full left-0 z-20 pb-2 opacity-0 transition-opacity group-focus-within/var:visible group-focus-within/var:opacity-100 group-hover/var:visible group-hover/var:opacity-100'>
+      <span className='absolute bottom-full left-0 z-20 hidden pb-2 group-focus-within/var:block group-hover/var:block'>
         <span className='flex min-w-56 flex-col gap-2 whitespace-nowrap rounded-lg border border-general-border bg-popover-popover p-3 text-sm leading-normal shadow-lg'>
           <span className='font-medium text-general-muted-foreground'>{v.when}</span>
           <span className='flex items-center justify-between gap-6'>

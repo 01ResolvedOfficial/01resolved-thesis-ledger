@@ -22,7 +22,7 @@ function Menu({ label, value, options }: { label: string; value: string; options
         {label}: <span className='font-medium text-general-foreground'>{value}</span>
         <ChevronDown className='size-3.5 transition-transform group-open:rotate-180' />
       </summary>
-      <ul className='absolute top-full right-0 z-50 mt-2 flex min-w-40 flex-col rounded-md border border-general-border bg-card-card p-2 shadow-xl'>
+      <ul className='absolute top-full left-0 z-50 mt-2 sm:right-0 sm:left-auto flex min-w-40 flex-col rounded-md border border-general-border bg-card-card p-2 shadow-xl'>
         {options.map((o) => (
           <li key={o.href}>
             <Link
@@ -127,7 +127,9 @@ export default async function ThesesPage({
               </PillLink>
             ))}
           </PillTabs>
+          {/* Keyed by the choice, so the menu closes once a choice loads. */}
           <Menu
+            key={status}
             label='Status'
             value={STATUSES[status]}
             options={(Object.keys(STATUSES) as Status[]).map((k) => ({

@@ -63,7 +63,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
       <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
         <SectionTitle>@{handle}</SectionTitle>
         <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
-          {isHolder ? 'Holder, verified' : 'Wallet verified'} ·{' '}
+          {isHolder ? 'Holder, verified' : 'Wallet verified'},{' '}
           <a href={`https://solscan.io/account/${wallet}`} className='hover:underline'>
             {shortKey(wallet)}
           </a>

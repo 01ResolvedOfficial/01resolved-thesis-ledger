@@ -212,8 +212,9 @@ export function ThesisEditor({
         </div>
 
         <div className='grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[1fr_18rem] md:overflow-hidden'>
-          <div className='flex min-h-0 flex-col gap-3 p-6'>
-            <div className='flex items-center justify-between gap-3'>
+          {/* Shrinks to fit only side by side; stacked on a phone, each keeps its full height and the dialog scrolls. */}
+          <div className='flex flex-col gap-3 p-6 md:min-h-0'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
               <div className='flex items-center gap-1'>
                 {tool('Bold', () => wrap('**'), <Bold />)}
                 {tool('Italic', () => wrap('*'), <Italic />)}
@@ -325,13 +326,13 @@ export function ThesisEditor({
                   Paste or attach images. Data locks at the moment you sign.
                 </p>
               )}
-              <p className={cn(TEXT, 'text-general-muted-foreground text-xs tabular-nums')}>
+              <p className={cn(TEXT, 'shrink-0 whitespace-nowrap text-general-muted-foreground text-xs tabular-nums')}>
                 {value.length} / {BODY_MAX}
               </p>
             </div>
           </div>
 
-          <div className='flex min-h-0 flex-col gap-3 border-general-border p-6 max-md:border-t md:border-l'>
+          <div className='flex flex-col gap-3 border-general-border p-6 max-md:border-t md:min-h-0 md:border-l'>
             <p className={cn(TEXT, 'text-general-muted-foreground text-sm leading-normal')}>01Resolved Data</p>
             <div className='relative'>
               <Search className='-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-general-muted-foreground' />

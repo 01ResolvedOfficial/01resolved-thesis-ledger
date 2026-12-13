@@ -53,7 +53,8 @@ export function InfoTip({
       {!sheet && (
         <span
           className={cn(
-            'invisible absolute z-50 w-73 max-w-[calc(100vw-2rem)] opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100',
+            // Not shown at all while closed: an invisible card would still widen the page on a phone.
+            'absolute z-50 hidden w-73 max-w-[calc(100vw-2rem)] group-focus-within:block group-hover:block',
             side === 'right' ? '-top-3 left-full pl-2.5' : 'top-full left-1/2 -translate-x-1/2 pt-2.5'
           )}
         >
