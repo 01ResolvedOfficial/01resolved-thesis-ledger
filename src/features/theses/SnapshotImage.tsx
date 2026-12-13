@@ -2,6 +2,7 @@
 // snapshot. Inline styles only, and every box with more than one child is a flex box, as the renderer needs.
 
 import type { CSSProperties, ReactNode } from 'react';
+import type { Sparkline } from '@/lib/sparkline';
 import { MARK_PATH, WORDMARK_PATH } from './Brand';
 
 export const SNAPSHOT_WIDTH = 1200;
@@ -31,12 +32,20 @@ export interface SnapshotData {
   readonly now: string;
   /** "+32.7%" while open; null once checked. */
   readonly fromTarget: string | null;
-  /** 0 to 1: how far the price has moved from posting toward the target. */
-  readonly progress: number;
   readonly pastOdds: string;
+  /** The mini price chart, or null without enough price history. */
+  readonly chart: Sparkline | null;
+  /** Where the chart starts: "Nov 29". */
+  readonly chartFrom: string;
   /** When the image was made: "Dec 13, 2026, 03:03 UTC". */
   readonly madeAt: string;
 }
+
+/** The mini chart's box inside the call card. */
+export const CHART = { width: 364, height: 64 } as const;
+
+// 01Resolved brand blue, the page chart's call window.
+const BRAND = '#546bf5';
 
 // The page's data-green and data-red.
 const TONE = { positive: '#31ba7c', negative: '#ff6477' } as const;
@@ -63,8 +72,10 @@ const THEMES = {
   },
 } as const;
 
+// Open stays amber only in its small pill, as 01resolved.com marks pending proposals; the target
+// itself turns green or red once the call is scored.
 const STATUS = {
-  open: { label: 'Open', color: '#f59e0b', glow: 'rgba(245,158,11,0.16)' },
+  open: { label: 'Open', color: '#f59e0b', glow: 'rgba(0,0,0,0)' },
   hit: { label: 'Hit', color: '#06c384', glow: 'rgba(6,195,132,0.22)' },
   missed: { label: 'Missed', color: '#e87070', glow: 'rgba(232,112,112,0.22)' },
 } as const;
@@ -182,7 +193,7 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             <div style={{ ...row }}>
               {stat('Past odds', data.pastOdds)}
               {stat(
-                'Author accuracy',
+                'Accuracy',
                 data.accuracy ? (
                   <span style={{ color: data.accuracy.tone === 'neutral' ? c.strong : TONE[data.accuracy.tone] }}>
                     {data.accuracy.share}
@@ -239,43 +250,61 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
             style={{
               ...col,
               gap: 8,
-              padding: '28px 28px 24px',
+              padding: '24px 28px 20px',
               backgroundImage: `radial-gradient(ellipse at 30% 0%, ${s.glow} 0%, transparent 75%)`,
             }}
           >
             <span style={{ fontSize: 18, color: c.subtle }}>{data.call}</span>
-            <span style={{ fontSize: 76, fontWeight: 500, lineHeight: 1, letterSpacing: -1.5, color: s.color }}>
+            <span
+              style={{
+                fontSize: 76,
+                fontWeight: 500,
+                lineHeight: 1,
+                letterSpacing: -1.5,
+                color: data.status === 'open' ? c.strong : s.color,
+              }}
+            >
               {data.target}
             </span>
             <span style={{ fontSize: 16, color: c.subtle }}>{`by ${data.ends}, 00:00 UTC`}</span>
           </div>
-          <div style={{ ...col, gap: 12, padding: '18px 28px', borderTop: `1px solid ${c.border}` }}>
+          <div style={{ ...col, gap: 10, padding: '16px 28px', borderTop: `1px solid ${c.border}` }}>
             {line('Price at posting', data.priceAtPost)}
             {line(data.nowLabel, data.now)}
             {data.fromTarget !== null && line('From target', data.fromTarget)}
           </div>
           <div style={{ ...col, gap: 10, padding: '18px 28px 24px', borderTop: `1px solid ${c.border}` }}>
-            <span style={{ fontSize: 15, fontWeight: 500 }}>Progress to target</span>
-            {/* The page's bar, after 01resolved.com's proposal bar: a tinted fill with a solid edge. */}
-            <div
-              style={{
-                display: 'flex',
-                height: 12,
-                borderRadius: 12,
-                border: `1px solid ${c.border}`,
-                backgroundColor: c.track,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${Math.round(data.progress * 100)}%`,
-                  height: '100%',
-                  backgroundColor: data.status === 'missed' ? 'rgba(255,100,119,0.25)' : 'rgba(49,186,124,0.25)',
-                  borderRight: `2px solid ${data.status === 'missed' ? TONE.negative : TONE.positive}`,
-                }}
-              />
-            </div>
+            <span style={{ fontSize: 15, fontWeight: 500 }}>{`Price since ${data.chartFrom}`}</span>
+            {data.chart ? (
+              // The page's chart in small: the call's window in brand blue, the target dashed across it.
+              // biome-ignore lint/a11y/noSvgWithoutTitle: an image, described by the text around it
+              <svg width={CHART.width} height={CHART.height} viewBox={`0 0 ${CHART.width} ${CHART.height}`}>
+                <rect
+                  x={data.chart.startX}
+                  y={0}
+                  width={Math.max(data.chart.endX - data.chart.startX, 2)}
+                  height={CHART.height}
+                  fill={BRAND}
+                  fillOpacity={0.1}
+                />
+                <line x1={data.chart.startX} y1={0} x2={data.chart.startX} y2={CHART.height} stroke={BRAND} />
+                <line x1={data.chart.endX} y1={0} x2={data.chart.endX} y2={CHART.height} stroke={BRAND} />
+                <path d={data.chart.area} fill={c.strong} fillOpacity={0.06} />
+                <path d={data.chart.line} fill='none' stroke={c.strong} strokeWidth={2} strokeLinejoin='round' />
+                <line
+                  x1={0}
+                  y1={data.chart.targetY}
+                  x2={CHART.width}
+                  y2={data.chart.targetY}
+                  stroke={BRAND}
+                  strokeWidth={1.5}
+                  strokeDasharray='5 4'
+                />
+                <circle cx={data.chart.postedX} cy={data.chart.postedY} r={4} fill={BRAND} />
+              </svg>
+            ) : (
+              <span style={{ fontSize: 15, color: c.subtle }}>Price history is not available</span>
+            )}
             <div style={{ ...row, justifyContent: 'space-between', fontSize: 14, color: c.subtle }}>
               <span>{`Posted ${data.priceAtPost}`}</span>
               <span>{`Target ${data.target}`}</span>

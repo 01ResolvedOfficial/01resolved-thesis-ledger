@@ -2,16 +2,18 @@
 
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { progressToTarget, requiredMove } from '@/lib/calls';
-import { dayOf, dayStartMs, daysBetween } from '@/lib/days';
+import sharp from 'sharp';
+import { requiredMove } from '@/lib/calls';
+import { DAY_MS, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
 import { withScores } from '@/lib/ledger';
 import { replayWindows } from '@/lib/replay';
 import { marketData, projectData } from '@/lib/services';
+import { sparkline } from '@/lib/sparkline';
 import { getThesis, hitRecords, type Thesis } from '@/lib/theses';
 import type { ChartData, ChartPoint } from './CallChart';
 import { conditionText, date, pct, share, stamp, target as targetText, usd } from './format';
-import type { SnapshotData } from './SnapshotImage';
+import { CHART, type SnapshotData } from './SnapshotImage';
 import { accuracyTone } from './ui';
 
 export const loadProject = cache(async (slug: string) => {
@@ -52,14 +54,20 @@ export async function chartPoints(slug: string, mint: string, live: number | nul
   return { points: points.sort((a, b) => a.t - b.t), markets: nav.markets };
 }
 
-/** The project logo as a data URL, so the snapshot never fails on a slow or missing image. next/og draws PNG and JPEG only. */
+/**
+ * The project logo as a small PNG data URL, so the snapshot never fails on a slow or missing image.
+ * next/og draws PNG and JPEG only, and project logos are often WebP or SVG.
+ */
 async function inlineImage(url: string | null): Promise<string | null> {
   if (!url) return null;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
-    const type = res.headers.get('content-type') ?? '';
-    if (!res.ok || !/^image\/(png|jpeg)/.test(type)) return null;
-    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+    if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return null;
+    const png = await sharp(Buffer.from(await res.arrayBuffer()))
+      .resize(96, 96, { fit: 'cover' })
+      .png()
+      .toBuffer();
+    return `data:image/png;base64,${png.toString('base64')}`;
   } catch {
     return null;
   }
@@ -83,6 +91,11 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
   const horizon = daysBetween(dayOf(Date.parse(t.postedAt)), t.checkDate);
   const replay = replayWindows(prices, t.condition, goal / t.priceAtPost, horizon);
   const record = records.get(t.wallet);
+  // The chart shows twice the call's length before posting, two weeks at least, up to the check date.
+  const postedMs = Date.parse(t.postedAt);
+  const endMs = dayStartMs(t.checkDate);
+  const nowMs = t.result ? endMs : Date.now();
+  const chartFrom = dayStartMs(dayOf(postedMs)) - Math.max(14, 2 * horizon) * DAY_MS;
   return {
     projectName: project.name,
     symbol: t.symbol,
@@ -101,8 +114,14 @@ export async function snapshotData(slug: string, id: string): Promise<SnapshotDa
     nowLabel: t.result ? 'Scored at' : 'Today',
     now: now === null ? '—' : usd(now),
     fromTarget: t.result || now === null ? null : pct(requiredMove(now, goal), true),
-    progress: now === null ? 0 : progressToTarget(t.priceAtPost, now, goal),
     pastOdds: replay.windows === 0 ? '—' : share(replay.hits / replay.windows),
+    chart: sparkline(
+      [...prices.map((p) => ({ t: dayStartMs(p.day), usd: p.usd })), ...(now === null ? [] : [{ t: nowMs, usd: now }])],
+      { from: chartFrom, to: Math.max(endMs, nowMs), startMs: postedMs, endMs },
+      { target: goal, posted: t.priceAtPost },
+      CHART
+    ),
+    chartFrom: date(new Date(chartFrom).toISOString()).replace(/, \d{4}$/, ''),
     madeAt: stamp(new Date().toISOString()),
   };
 }
