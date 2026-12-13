@@ -1,6 +1,7 @@
 'use client';
 
 import { type ReactNode, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from './icons';
 import { cn } from './ui';
 
@@ -24,7 +25,7 @@ export function Modal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  const modal = (
     <div className='fixed inset-0 z-9999'>
       <button
         type='button'
@@ -59,4 +60,7 @@ export function Modal({
       </div>
     </div>
   );
+
+  // Escape sticky project-header stacking contexts; the fixed site header otherwise stays above the dialog.
+  return typeof document === 'undefined' ? null : createPortal(modal, document.body);
 }
