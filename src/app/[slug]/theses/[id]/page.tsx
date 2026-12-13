@@ -37,6 +37,7 @@ import {
 import { requiredMove, sha256Hex } from '@/lib/calls';
 import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
+import { pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { marketData } from '@/lib/services';
 import { getThesis, hitRecords } from '@/lib/theses';
@@ -87,23 +88,12 @@ export default async function ThesisPage({
   const tone = t.result ? (t.result.result === 'hit' ? 'positive' : 'negative') : 'pending';
   const verdict = t.result ? (t.result.result === 'hit' ? 'Hit' : 'Missed') : 'Open';
 
-  // What the author stood to make if the call hits, on the part of the holding with a known cost.
-  const known = t.holdingAtPost > 0 && t.avgBuyAtPost !== null && t.costKnownAtPost > 0;
-  const atTarget =
-    known && t.avgBuyAtPost !== null
-      ? {
-          usd: t.holdingAtPost * t.costKnownAtPost * (target - t.avgBuyAtPost),
-          pct: target / t.avgBuyAtPost - 1,
-        }
-      : null;
-
-  const atPost =
-    known && t.avgBuyAtPost !== null
-      ? {
-          usd: t.holdingAtPost * t.costKnownAtPost * (t.priceAtPost - t.avgBuyAtPost),
-          pct: t.priceAtPost / t.avgBuyAtPost - 1,
-        }
-      : null;
+  // The holding frozen at posting, priced at posting, now (or at check) and at the target. Only the
+  // part with a known cost is priced; the card shows that share beside it.
+  const held = { avgBuyUsd: t.avgBuyAtPost, knownAmount: t.holdingAtPost * t.costKnownAtPost };
+  const atPost = pnlAt(held, t.priceAtPost);
+  const atNow = now === null ? null : pnlAt(held, now);
+  const atTarget = pnlAt(held, target);
 
   return (
     <div className='space-y-6 py-4 md:py-6'>
@@ -339,6 +329,11 @@ export default async function ThesisPage({
                       <Pnl usd={atPost.usd} ofCost={atPost.pct} />
                     </StatRow>
                   )}
+                  {atNow && (
+                    <StatRow label={t.result ? 'PnL at check' : 'PnL today'} icon={<Clock />}>
+                      <Pnl usd={atNow.usd} ofCost={atNow.pct} />
+                    </StatRow>
+                  )}
                   {atTarget && (
                     <StatRow label='PnL if it hits' icon={<Target />}>
                       <Pnl usd={atTarget.usd} ofCost={atTarget.pct} />
@@ -346,14 +341,11 @@ export default async function ThesisPage({
                   )}
                 </>
               )}
-              <StatRow label='Trades since posting' icon={<History />}>
+              <StatRow label={`${t.symbol} trades since posting`} icon={<History />}>
                 {trades === null ? '—' : since}
               </StatRow>
             </div>
-          </Card>
-
-          <Card className='flex flex-col gap-3'>
-            <CardLabel>Signature</CardLabel>
+            <Rule />
             <div className='flex flex-col gap-2.5'>
               <StatRow label='Signed' icon={<Clock />}>
                 {stamp(t.postedAt)}
