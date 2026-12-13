@@ -7,7 +7,7 @@ import { marketData, projectData } from '@/lib/services';
 export default async function NewThesisPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { project, spot } = await loadProject(slug);
-  const [prices, points, proposals] = await Promise.all([
+  const [prices, chart, proposals] = await Promise.all([
     marketData().dailyPrices(project.mint),
     chartPoints(slug, project.mint, spot?.usd ?? null),
     projectData()
@@ -23,7 +23,7 @@ export default async function NewThesisPage({ params }: { params: Promise<{ slug
           project={project}
           priceUsd={spot?.usd ?? null}
           prices={prices}
-          points={points}
+          chart={chart}
           proposals={proposals}
           today={dayOf(nowMs)}
           nowMs={nowMs}

@@ -93,8 +93,6 @@ export function HitRate({
   return (
     <Link
       href={replayHref(slug, condition, targetUsd, horizon, today)}
-      target='_blank'
-      rel='noopener'
       className='underline decoration-general-muted-foreground decoration-dotted underline-offset-4 hover:decoration-general-foreground'
     >
       {share(hits / windows)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveWindow, projection, snapDay, snapLevel, toRows, yTicks } from '@/features/theses/CallChart';
+import { moveWindow, snapDay, snapLevel, toRows, yTicks } from '@/features/theses/CallChart';
 
 describe('yTicks', () => {
   it('steps evenly from zero to a round top', () => {
@@ -59,31 +59,5 @@ describe('picking on the chart', () => {
     expect(snapDay(Date.UTC(2027, 0, 11, 18), today, last)).toBe('2027-01-11');
     expect(snapDay(today - 5 * 86_400_000, today, last)).toBe('2026-12-13');
     expect(snapDay(Date.UTC(2028, 0, 1), today, last)).toBe('2027-03-14');
-  });
-});
-
-describe('projection', () => {
-  const up = [
-    { x: 0, y: 1 },
-    { x: 10, y: 2 },
-  ] as const;
-
-  it('holds NAV/AS flat to the check date and bands it against the call line', () => {
-    expect(projection(0, 0.5, up)).toEqual([
-      { t: 0, projNav: 0.5, projPremiumBand: [0.5, 1] },
-      { t: 10, projNav: 0.5, projPremiumBand: [0.5, 2] },
-    ]);
-  });
-
-  it('starts at the end of the data and splits where the line crosses NAV/AS', () => {
-    expect(projection(4, 1.5, up)).toEqual([
-      { t: 4, projNav: 1.5, projDiscountBand: [1.4, 1.5] },
-      { t: 5, projNav: 1.5, projPremiumBand: [1.5, 1.5], projDiscountBand: [1.5, 1.5] },
-      { t: 10, projNav: 1.5, projPremiumBand: [1.5, 2] },
-    ]);
-  });
-
-  it('draws nothing once the check date has passed', () => {
-    expect(projection(12, 1, up)).toEqual([]);
   });
 });

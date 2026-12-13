@@ -7,7 +7,7 @@ import { db } from '@/lib/db';
 import { withScores } from '@/lib/ledger';
 import { marketData, projectData } from '@/lib/services';
 import type { Thesis } from '@/lib/theses';
-import type { ChartPoint } from './CallChart';
+import type { ChartData, ChartPoint } from './CallChart';
 
 export const loadProject = cache(async (slug: string) => {
   const project = await projectData().project(slug);
@@ -22,18 +22,22 @@ export const loadProject = cache(async (slug: string) => {
 export const scored = (theses: readonly Thesis[]) =>
   withScores(theses, { db: db(), market: marketData(), nowMs: Date.now() });
 
-/** Daily 00:00 UTC prices and the 01Resolved NAV/AS history as chart points, plus the live price as the last point. */
-export async function chartPoints(slug: string, mint: string, live: number | null): Promise<ChartPoint[]> {
-  const [prices, history] = await Promise.all([
+/**
+ * Daily 00:00 UTC prices, the 01Resolved NAV/AS history and its forecast as chart points, plus the
+ * live price as the last point, and the project's decision markets.
+ */
+export async function chartPoints(slug: string, mint: string, live: number | null): Promise<ChartData> {
+  const [prices, nav] = await Promise.all([
     marketData().dailyPrices(mint),
     projectData()
-      .history(slug)
-      .catch(() => []),
+      .navChart(slug)
+      .catch(() => ({ history: [], projected: [], markets: [] })),
   ]);
   const points: ChartPoint[] = [
     ...prices.map((p) => ({ t: dayStartMs(p.day), price: p.usd })),
-    ...history.map((h) => ({ t: Date.parse(h.at), nav: h.navAsUsd })),
+    ...nav.history.map((h) => ({ t: Date.parse(h.at), nav: h.navAsUsd })),
+    ...nav.projected.map((p) => ({ t: Date.parse(p.at), projNav: p.navAsUsd })),
   ];
   if (live !== null) points.push({ t: Date.now(), price: live });
-  return points.sort((a, b) => a.t - b.t);
+  return { points: points.sort((a, b) => a.t - b.t), markets: nav.markets };
 }

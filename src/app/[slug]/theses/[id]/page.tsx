@@ -59,7 +59,7 @@ export default async function ThesisPage({
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
-  const [[t], points, prices, live, trades, records, pool] = await Promise.all([
+  const [[t], chart, prices, live, trades, records, pool] = await Promise.all([
     scored([found]),
     chartPoints(slug, found.mint, spot?.usd ?? null),
     marketData().dailyPrices(found.mint),
@@ -119,7 +119,7 @@ export default async function ThesisPage({
         <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-7'>
           <Card>
             <CallChart
-              points={points}
+              chart={chart}
               targetUsd={target}
               startMs={postedMs}
               startLabel='Posted'

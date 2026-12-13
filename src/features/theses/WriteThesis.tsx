@@ -22,7 +22,7 @@ import { addDays, dayStartMs, daysBetween } from '@/lib/days';
 import { type Position, pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { AboutPicker } from './AboutPicker';
-import { CallChart, type ChartPoint } from './CallChart';
+import { CallChart, type ChartData } from './CallChart';
 import { DatePicker } from './DatePicker';
 import { amount, date, figure, pct, share, shortKey, target as targetText, usd } from './format';
 import { HitRate, Pnl, replayHref } from './parts';
@@ -67,7 +67,7 @@ export function WriteThesis({
   project,
   priceUsd,
   prices,
-  points,
+  chart,
   proposals,
   today,
   nowMs,
@@ -75,7 +75,7 @@ export function WriteThesis({
   project: Project;
   priceUsd: number | null;
   prices: readonly DailyPrice[];
-  points: readonly ChartPoint[];
+  chart: ChartData;
   proposals: readonly Proposal[];
   today: string;
   nowMs: number;
@@ -109,6 +109,41 @@ export function WriteThesis({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
+
+  // The draft survives leaving the page (Replay, Hit rate) and reloads, for this tab only.
+  const draftKey = `thesis-draft:${project.slug}`;
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const d: unknown = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null');
+      if (d && typeof d === 'object') {
+        const text = (k: string) => {
+          const v = (d as Record<string, unknown>)[k];
+          return typeof v === 'string' ? v : null;
+        };
+        setProposalKey(text('proposalKey') ?? '');
+        setCondition(text('condition') === 'at_or_below' ? 'at_or_below' : 'at_or_above');
+        setTarget(text('target') ?? '');
+        const day = text('checkDate');
+        if (day && day > today) {
+          setCheckDate(day);
+          setDateSet((d as { dateSet?: unknown }).dateSet === true);
+        }
+        setTitle(text('title') ?? '');
+        setBody(text('body') ?? '');
+      }
+    } catch {
+      // A broken draft is dropped, never shown half-read.
+    }
+    setRestored(true);
+  }, [draftKey, today]);
+  useEffect(() => {
+    if (!restored) return;
+    sessionStorage.setItem(
+      draftKey,
+      JSON.stringify({ proposalKey, condition, target, checkDate, dateSet, title, body })
+    );
+  }, [restored, draftKey, proposalKey, condition, target, checkDate, dateSet, title, body]);
   const [figures, setFigures] = useState<readonly VariableOption[]>([]);
 
   useEffect(() => {
@@ -214,6 +249,7 @@ export function WriteThesis({
       });
       const json = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !json.id) throw new Error(json.error ?? 'Publishing failed');
+      sessionStorage.removeItem(draftKey);
       router.push(`/${project.slug}/theses/${json.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signing was cancelled');
@@ -227,7 +263,7 @@ export function WriteThesis({
         <div className='col-span-1 flex flex-col items-stretch justify-start gap-4 lg:col-span-7'>
           <Card className='flex flex-1 flex-col gap-4'>
             <CallChart
-              points={points}
+              chart={chart}
               targetUsd={targetNum}
               startMs={nowMs}
               startLabel='Today'
@@ -248,8 +284,6 @@ export function WriteThesis({
                       ? replayHref(project.slug, condition, targetUsd, horizon, today)
                       : `/${project.slug}/theses/replay`
                   }
-                  target='_blank'
-                  rel='noopener'
                   title='See how this call would have done if it had been posted earlier'
                   className={buttonClass('outline', 'sm')}
                 >

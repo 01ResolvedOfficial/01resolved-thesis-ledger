@@ -5,9 +5,9 @@ import { cachedJson } from '@/adapters/http';
 import type {
   Figure,
   IcoAllocation,
+  NavChart,
   Project,
   ProjectDataAdapter,
-  ProjectHistoryPoint,
   ProjectSummary,
   Proposal,
 } from '@/adapters/project-data';
@@ -60,6 +60,8 @@ type Growth = {
 };
 type NavAsChart = {
   historical: { timestamp: string; navAs: string; premiumDiscountPct: string; treasuryValueUsd: string }[];
+  projected: { timestamp: string; navAs: string }[] | null;
+  decisionMarkets: { closeAt: string; proposalTitle: string; status: string; proposalUrl: string | null }[] | null;
 };
 type ProposalRow = { publicKey: string; title: string; creationDate: string; result: string | null };
 type IcoRow = { projectSlug: string; contribution: number; refunded: number; allocation: number };
@@ -106,17 +108,29 @@ export class ResolvedAdapter implements ProjectDataAdapter {
     };
   }
 
-  async history(slug: string): Promise<readonly ProjectHistoryPoint[]> {
+  async navChart(slug: string): Promise<NavChart> {
     const chart = await this.get<NavAsChart>(
       `/dao/treasury/nav-as-chart?slug=${encodeURIComponent(slug)}&range=ALL`,
       60 * MINUTE
     );
-    return chart.historical.map((p) => ({
-      at: p.timestamp,
-      navAsUsd: Number(p.navAs),
-      premiumPct: Number(p.premiumDiscountPct),
-      treasuryUsd: Number(p.treasuryValueUsd),
-    }));
+    return {
+      history: chart.historical.map((p) => ({
+        at: p.timestamp,
+        navAsUsd: Number(p.navAs),
+        premiumPct: Number(p.premiumDiscountPct),
+        treasuryUsd: Number(p.treasuryValueUsd),
+      })),
+      projected: (chart.projected ?? []).flatMap((p) => {
+        const navAsUsd = num(p.navAs);
+        return navAsUsd === null ? [] : [{ at: p.timestamp, navAsUsd }];
+      }),
+      markets: (chart.decisionMarkets ?? []).map((m) => ({
+        at: m.closeAt,
+        title: m.proposalTitle,
+        status: m.status,
+        url: m.proposalUrl,
+      })),
+    };
   }
 
   async proposals(slug: string): Promise<readonly Proposal[]> {

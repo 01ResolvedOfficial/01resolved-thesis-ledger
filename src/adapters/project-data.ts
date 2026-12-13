@@ -24,6 +24,22 @@ export interface ProjectHistoryPoint {
   readonly treasuryUsd: number;
 }
 
+/** A decision market, placed on the chart where it closed. */
+export interface MarketMark {
+  readonly at: string;
+  readonly title: string;
+  /** As the API gives it: approved, rejected, failed, pending… */
+  readonly status: string;
+  readonly url: string | null;
+}
+
+/** NAV/AS history, its forecast at the current monthly allowance, and the project's decision markets. */
+export interface NavChart {
+  readonly history: readonly ProjectHistoryPoint[];
+  readonly projected: readonly { readonly at: string; readonly navAsUsd: number }[];
+  readonly markets: readonly MarketMark[];
+}
+
 export interface Proposal {
   readonly publicKey: string;
   readonly title: string;
@@ -61,7 +77,7 @@ export interface Figure {
 export interface ProjectDataAdapter {
   projects(): Promise<readonly ProjectSummary[]>;
   project(slug: string): Promise<Project | null>;
-  history(slug: string): Promise<readonly ProjectHistoryPoint[]>;
+  navChart(slug: string): Promise<NavChart>;
   proposals(slug: string): Promise<readonly Proposal[]>;
   icoAllocation(wallet: string, slug: string): Promise<IcoAllocation | null>;
   /** Every figure available for the project right now. A source that fails is left out, never guessed. */

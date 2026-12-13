@@ -17,6 +17,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import type { MarketMark } from '@/adapters/project-data';
 import { requiredMove } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
 import { date, pct, usd } from './format';
@@ -26,7 +27,27 @@ export interface ChartPoint {
   readonly t: number;
   readonly price?: number;
   readonly nav?: number;
+  /** NAV/AS forecast by 01Resolved at the current monthly allowance. */
+  readonly projNav?: number;
 }
+
+export interface ChartData {
+  readonly points: readonly ChartPoint[];
+  readonly markets: readonly MarketMark[];
+}
+
+/** Optional layers, as toggled in the legend. */
+interface Layers {
+  readonly nav: boolean;
+  readonly forecast: boolean;
+  readonly premDisc: boolean;
+  readonly markets: boolean;
+}
+
+const LAYERS: Layers = { nav: true, forecast: false, premDisc: false, markets: false };
+
+const marketColor = (status: string): string =>
+  /approved|passed/i.test(status) ? C.premium : /rejected|failed/i.test(status) ? C.discount : C.muted;
 
 const DAY_MS = 86_400_000;
 const RANGES = [
@@ -114,37 +135,6 @@ export function toRows(raw: readonly ChartPoint[]): Row[] {
   });
 }
 
-export interface ProjectedRow {
-  readonly t: number;
-  readonly projNav: number;
-  readonly projPremiumBand?: readonly [number, number];
-  readonly projDiscountBand?: readonly [number, number];
-}
-
-/**
- * NAV/AS held at its latest value from the end of the data to the check date, with the band
- * between it and the call's straight line, split where the line crosses NAV/AS.
- */
-export function projection(
-  fromT: number,
-  nav: number,
-  call: readonly [{ x: number; y: number }, { x: number; y: number }]
-): ProjectedRow[] {
-  const [a, b] = call;
-  const t0 = Math.max(fromT, a.x);
-  if (t0 >= b.x) return [];
-  const priceAt = (t: number) => a.y + ((b.y - a.y) * (t - a.x)) / (b.x - a.x);
-  const row = (t: number): ProjectedRow => {
-    const p = priceAt(t);
-    return p >= nav ? { t, projNav: nav, projPremiumBand: [nav, p] } : { t, projNav: nav, projDiscountBand: [p, nav] };
-  };
-  const start = row(t0);
-  const end = row(b.x);
-  if ((start.projPremiumBand === undefined) === (end.projPremiumBand === undefined)) return [start, end];
-  const cross = a.x + ((nav - a.y) * (b.x - a.x)) / (b.y - a.y);
-  return [start, { t: cross, projNav: nav, projPremiumBand: [nav, nav], projDiscountBand: [nav, nav] }, end];
-}
-
 const Pill = ({ value, color, label, top }: { value: number; color: string; label: string; top: number }) => (
   <div
     className='absolute right-0 flex h-[18px] min-w-[30px] items-center justify-center whitespace-nowrap rounded-[3px] border px-1.5 font-medium font-open-sauce-one text-[0.688rem] text-general-primary-foreground'
@@ -174,6 +164,17 @@ export interface Pick {
   readonly onDate: (day: string) => void;
 }
 
+/** Lets a replay drag the call's two ends: the start along the price line, the end anywhere. */
+export interface Drag {
+  readonly minMs: number;
+  readonly maxMs: number;
+  readonly onStart: (day: string) => void;
+  /** `rising` is whether the target is at or above the price at the start. */
+  readonly onEnd: (day: string, usdValue: number, rising: boolean) => void;
+  /** Called when a drag is let go. */
+  readonly onDone: () => void;
+}
+
 export interface Window {
   readonly from: number;
   readonly to: number;
@@ -200,21 +201,49 @@ export function moveWindow(
   return { from: win.from, to: Math.max(Math.min(win.to + dt, max), win.from + minSpan) };
 }
 
-const LegendItem = ({ swatch, label }: { swatch: ReactNode; label: string }) => (
-  <div className='flex flex-nowrap items-center justify-start gap-1.5'>
-    {swatch}
-    <p className='whitespace-nowrap font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
-      {label}
-    </p>
-  </div>
-);
+/** A legend entry. With onToggle it is a button that shows or hides its layer, dimmed while hidden. */
+function LegendItem({
+  swatch,
+  label,
+  on = true,
+  onToggle,
+}: {
+  swatch: ReactNode;
+  label: string;
+  on?: boolean;
+  onToggle?: () => void;
+}) {
+  const body = (
+    <>
+      {swatch}
+      <p className='whitespace-nowrap font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
+        {label}
+      </p>
+    </>
+  );
+  if (!onToggle) return <div className='flex flex-nowrap items-center justify-start gap-1.5'>{body}</div>;
+  return (
+    <button
+      type='button'
+      aria-pressed={on}
+      title={on ? `Hide ${label}` : `Show ${label}`}
+      onClick={onToggle}
+      className={cn(
+        'flex cursor-pointer flex-nowrap items-center justify-start gap-1.5 transition-opacity hover:opacity-80',
+        !on && 'opacity-40'
+      )}
+    >
+      {body}
+    </button>
+  );
+}
 
 const Dash = ({ color, className = 'w-2' }: { color: string; className?: string }) => (
   <span className={cn('h-px rounded-full', className)} style={{ backgroundColor: color }} />
 );
 
 export function CallChart({
-  points,
+  chart,
   targetUsd,
   startMs,
   startLabel,
@@ -222,8 +251,9 @@ export function CallChart({
   todayMs,
   action,
   pick,
+  drag,
 }: {
-  points: readonly ChartPoint[];
+  chart: ChartData;
   targetUsd: number | null;
   /** Where the call starts: posting time, or now while writing. */
   startMs: number;
@@ -234,6 +264,7 @@ export function CallChart({
   action?: ReactNode;
   /** Lets the writer set the level and check date by clicking the chart. */
   pick?: Pick;
+  drag?: Drag;
 }) {
   // The plot fills whatever height its card gives it, never less than MIN_HEIGHT.
   const box = useRef<HTMLDivElement>(null);
@@ -246,6 +277,9 @@ export function CallChart({
     return () => resize.disconnect();
   }, []);
   const plot = height - TOP - X_AXIS;
+  const points = chart.points;
+  const [layers, setLayers] = useState(LAYERS);
+  const flip = (k: keyof Layers) => () => setLayers((l) => ({ ...l, [k]: !l[k] }));
   const [range, setRange] = useState<(typeof RANGES)[number]['key'] | null>('1M');
   const [picked, setPicked] = useState<Window | null>(null);
   const days = RANGES.find((r) => r.key === range)?.days ?? null;
@@ -258,16 +292,39 @@ export function CallChart({
   const shown = points.filter((p) => p.t >= from && p.t <= to);
   const rows = toRows(shown);
   const hasNav = shown.some((p) => p.nav !== undefined);
+  // The forecast starts from the last NAV/AS on record so the two lines join.
+  const lastNavPoint = points.findLast((p) => p.nav !== undefined);
+  // Only a forecast the chart can reach: none on Replay, which ends before today.
+  const forecastPoints = points.filter((p) => p.projNav !== undefined && p.t <= end);
+  const hasForecast = forecastPoints.length > 0 && lastNavPoint !== undefined;
+  const forecast =
+    hasForecast && layers.forecast
+      ? [
+          { t: lastNavPoint.t, projNav: lastNavPoint.nav },
+          ...forecastPoints.map((p) => ({ t: p.t, projNav: p.projNav })),
+        ]
+      : [];
+  const markets = (layers.markets ? chart.markets : [])
+    .map((m) => ({ ...m, t: Date.parse(m.at) }))
+    .filter((m) => Number.isFinite(m.t) && m.t >= from && m.t <= to);
 
-  const values = shown.flatMap((p) => [p.price, p.nav]).filter((v): v is number => v !== undefined);
+  const values = [
+    ...shown.flatMap((p) => [p.price, layers.nav ? p.nav : undefined]),
+    ...forecast.filter((p) => p.t >= from && p.t <= to).map((p) => p.projNav),
+  ].filter((v): v is number => v !== undefined);
   const ticks = yTicks(Math.max(...values, targetUsd ?? 0, Number.EPSILON) * 1.05);
   const top = ticks[ticks.length - 1] ?? 1;
   const yOf = (v: number) => TOP + plot * (1 - v / top);
 
   const lastPrice = shown.findLast((p) => p.price !== undefined)?.price;
-  const lastNav = shown.findLast((p) => p.nav !== undefined)?.nav;
+  const lastNavShown = shown.findLast((p) => p.nav !== undefined)?.nav;
+  const lastNav = layers.nav ? lastNavShown : undefined;
   const priceColor =
-    lastPrice !== undefined && lastNav !== undefined ? (lastPrice >= lastNav ? C.premium : C.discount) : C.ink;
+    lastPrice !== undefined && lastNavShown !== undefined
+      ? lastPrice >= lastNavShown
+        ? C.premium
+        : C.discount
+      : C.ink;
   // The call itself: from the price when it starts to the target on the check date.
   const startPrice = points.findLast((p) => p.price !== undefined && p.t <= startMs)?.price;
   const path =
@@ -278,10 +335,7 @@ export function CallChart({
         ] as const)
       : null;
   const pathColor = path && path[1].y < path[0].y ? C.discount : C.premium;
-  const navNow = points.findLast((p) => p.nav !== undefined)?.nav;
-  const projected =
-    path && navNow !== undefined ? projection(points[points.length - 1]?.t ?? startMs, navNow, path) : [];
-  const data = [...rows, ...projected];
+  const data = [...rows, ...forecast];
   const marker = (value: string, position: 'insideTopLeft' | 'insideTopRight') =>
     ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
 
@@ -381,36 +435,27 @@ export function CallChart({
                 {checkMs !== null && (
                   <ReferenceLine x={checkMs} stroke={C.call} label={marker('Target date', 'insideTopRight')} />
                 )}
-                {projected.length > 0 && (
-                  <>
-                    <Area
-                      dataKey='projDiscountBand'
-                      fill='url(#nav-price-discount-gradient)'
-                      fillOpacity={0.12}
-                      stroke='none'
-                      isAnimationActive={false}
-                      tooltipType='none'
-                    />
-                    <Area
-                      dataKey='projPremiumBand'
-                      fill='url(#nav-price-premium-gradient)'
-                      fillOpacity={0.12}
-                      stroke='none'
-                      isAnimationActive={false}
-                      tooltipType='none'
-                    />
-                    <Line
-                      dataKey='projNav'
-                      stroke={C.nav}
-                      strokeWidth={1.5}
-                      strokeDasharray='6 4'
-                      dot={false}
-                      isAnimationActive={false}
-                      tooltipType='none'
-                    />
-                  </>
+                {markets.map((m) => (
+                  <ReferenceLine
+                    key={`${m.at}${m.title}`}
+                    x={m.t}
+                    stroke={marketColor(m.status)}
+                    strokeOpacity={0.6}
+                    strokeDasharray='2 3'
+                  />
+                ))}
+                {forecast.length > 0 && (
+                  <Line
+                    dataKey='projNav'
+                    name='Projected NAV/AS'
+                    stroke={C.nav}
+                    strokeWidth={1.5}
+                    strokeDasharray='6 4'
+                    dot={false}
+                    isAnimationActive={false}
+                  />
                 )}
-                {hasNav && (
+                {hasNav && layers.premDisc && (
                   <Area
                     dataKey='discountBand'
                     fill='url(#nav-price-discount-gradient)'
@@ -420,7 +465,7 @@ export function CallChart({
                     tooltipType='none'
                   />
                 )}
-                {hasNav && (
+                {hasNav && layers.premDisc && (
                   <Area
                     dataKey='premiumBand'
                     fill='url(#nav-price-premium-gradient)'
@@ -430,7 +475,7 @@ export function CallChart({
                     tooltipType='none'
                   />
                 )}
-                {hasNav && (
+                {hasNav && layers.nav && (
                   <Line
                     dataKey='nav'
                     name='NAV/AS'
@@ -498,6 +543,30 @@ export function CallChart({
               plot={plot}
             />
           )}
+          {drag && path && (
+            <Handles drag={drag} path={path} from={from} to={to} top={top} plot={plot} color={pathColor} />
+          )}
+          {markets.length > 0 && (
+            // Above the picker, so each marker can be hovered and opened.
+            <div className='pointer-events-none absolute z-20' style={{ top: TOP, height: plot, left: 48, right: 8 }}>
+              {markets.map((m) => {
+                const label = `${m.title} · ${m.status.charAt(0).toUpperCase()}${m.status.slice(1)} · ${date(m.at)}`;
+                return (
+                  <a
+                    key={`${m.at}${m.title}`}
+                    href={m.url ?? undefined}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    title={label}
+                    className='-translate-x-1/2 pointer-events-auto absolute top-1 size-2.5 rounded-full border border-general-background transition-transform hover:scale-150'
+                    style={{ left: `${((m.t - from) / (to - from)) * 100}%`, backgroundColor: marketColor(m.status) }}
+                  >
+                    <span className='sr-only'>{label}</span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className='relative z-10 shrink-0 font-open-sauce-one' style={{ width: 60 }}>
           {lastPrice !== undefined && (
@@ -512,6 +581,8 @@ export function CallChart({
         {hasNav && (
           <LegendItem
             label='NAV/AS'
+            on={layers.nav}
+            onToggle={flip('nav')}
             swatch={
               <span className='flex size-5.5 shrink-0 items-center justify-center rounded-full border border-general-border'>
                 <Dash color={C.nav} />
@@ -519,9 +590,11 @@ export function CallChart({
             }
           />
         )}
-        {projected.length > 0 && (
+        {hasForecast && (
           <LegendItem
             label='Projected NAV/AS'
+            on={layers.forecast}
+            onToggle={flip('forecast')}
             swatch={
               <span className='flex size-5.5 shrink-0 items-center justify-center rounded-full border border-general-border'>
                 <span className='w-2.5 border-t border-dashed' style={{ borderColor: C.nav }} />
@@ -541,6 +614,8 @@ export function CallChart({
         {hasNav && (
           <LegendItem
             label='Prem/Disc'
+            on={layers.premDisc}
+            onToggle={flip('premDisc')}
             swatch={
               <span className={swatchFrame}>
                 <span
@@ -551,6 +626,19 @@ export function CallChart({
                   className='size-3 shrink-0 rounded-full opacity-25'
                   style={{ background: `linear-gradient(to bottom, ${C.premiumLight}, ${C.premium})` }}
                 />
+              </span>
+            }
+          />
+        )}
+        {chart.markets.length > 0 && (
+          <LegendItem
+            label='Decision Markets'
+            on={layers.markets}
+            onToggle={flip('markets')}
+            swatch={
+              <span className={swatchFrame}>
+                <span className='size-2 shrink-0 rounded-full' style={{ backgroundColor: C.premium }} />
+                <span className='size-2 shrink-0 rounded-full' style={{ backgroundColor: C.discount }} />
               </span>
             }
           />
@@ -835,6 +923,74 @@ function Picker({
           <span className='h-2 w-px bg-general-foreground' />
         </div>
       )}
+    </div>
+  );
+}
+
+/** The call's two ends as handles over the plot. Same geometry as the picker. */
+function Handles({
+  drag,
+  path,
+  from,
+  to,
+  top,
+  plot,
+  color,
+}: {
+  drag: Drag;
+  path: readonly [{ x: number; y: number }, { x: number; y: number }];
+  from: number;
+  to: number;
+  top: number;
+  plot: number;
+  color: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [held, setHeld] = useState<'start' | 'end' | null>(null);
+  const xOf = (t: number) => `${((t - from) / (to - from)) * 100}%`;
+  const yOf = (v: number) => plot * (1 - Math.min(v, top) / top);
+
+  const move = (which: 'start' | 'end') => (e: PointerEvent<HTMLButtonElement>) => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r || held !== which) return;
+    const t = from + (Math.min(Math.max(e.clientX - r.left, 0), r.width) / r.width) * (to - from);
+    if (which === 'start') {
+      drag.onStart(dayOf(Math.min(Math.max(t, drag.minMs), path[1].x - DAY_MS)));
+    } else {
+      const y = Math.min(Math.max(e.clientY - r.top, 0), r.height);
+      const level = snapLevel(top * (1 - y / plot));
+      drag.onEnd(dayOf(Math.min(Math.max(t, path[0].x + DAY_MS), drag.maxMs)), level, level >= path[0].y);
+    }
+  };
+  const handle = (which: 'start' | 'end') => {
+    const p = which === 'start' ? path[0] : path[1];
+    return (
+      <button
+        type='button'
+        aria-label={which === 'start' ? 'Drag to change the posting date' : 'Drag to change the check date and target'}
+        title={which === 'start' ? 'Drag to change the posting date' : 'Drag to change the check date and target'}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setHeld(which);
+        }}
+        onPointerMove={move(which)}
+        onPointerUp={() => {
+          setHeld(null);
+          drag.onDone();
+        }}
+        className={cn(
+          '-translate-x-1/2 -translate-y-1/2 pointer-events-auto absolute size-3.5 touch-none rounded-full border-2 bg-general-background transition-transform hover:scale-125',
+          which === 'start' ? 'cursor-ew-resize' : 'cursor-move',
+          held === which && 'scale-125'
+        )}
+        style={{ left: xOf(p.x), top: yOf(p.y), borderColor: color }}
+      />
+    );
+  };
+  return (
+    <div ref={ref} className='pointer-events-none absolute z-10' style={{ top: TOP, height: plot, left: 48, right: 8 }}>
+      {handle('start')}
+      {handle('end')}
     </div>
   );
 }

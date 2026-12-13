@@ -53,7 +53,7 @@ const projects: ProjectDataAdapter = {
           premiumPct: null,
         }
       : null,
-  history: async () => [],
+  navChart: async () => ({ history: [], projected: [], markets: [] }),
   proposals: async () => [],
   icoAllocation: async () => null,
   figures: async () => figuresNow,
