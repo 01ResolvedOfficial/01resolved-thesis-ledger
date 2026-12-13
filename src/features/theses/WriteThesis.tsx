@@ -19,6 +19,7 @@ import {
   type SignedCall,
 } from '@/lib/calls';
 import { addDays, dayStartMs, daysBetween } from '@/lib/days';
+import { callFigures } from '@/lib/figures';
 import { type Position, pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { imageHashes } from '@/lib/thesis-text';
@@ -228,6 +229,11 @@ export function WriteThesis({
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(checkDate) && checkDate >= tomorrow && checkDate <= latest;
   const horizon = dateOk ? daysBetween(today, checkDate) : null;
   const move = targetNum !== null && priceUsd ? requiredMove(priceUsd, targetNum) : null;
+  // The call's own target, date and move, citable like any figure. The server recomputes them at posting.
+  const callOptions: VariableOption[] = callFigures(
+    { targetUsd: targetUsd || null, checkDate: dateOk ? checkDate : null },
+    priceUsd ?? null
+  ).map((f) => ({ id: f.id, label: f.label, group: f.group, value: figure(f), when: 'Now' }));
   const replay = useMemo(
     () =>
       targetNum !== null && priceUsd && horizon !== null
@@ -505,7 +511,7 @@ export function WriteThesis({
               <ThesisEditor
                 value={body}
                 onChange={setBody}
-                variables={figures}
+                variables={[...callOptions, ...figures]}
                 images={images}
                 onImage={(hash, url) => setImages((m) => ({ ...m, [hash]: url }))}
                 onClose={() => setDrafting(false)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Figure } from '@/adapters/project-data';
-import { byGroup, freezeFigures, monthly, periodEnd, periodId, periodLabel } from '@/lib/figures';
+import { byGroup, callFigures, freezeFigures, monthly, periodEnd, periodId, periodLabel } from '@/lib/figures';
 
 describe('period labels', () => {
   it('names months, quarters and years from their start date', () => {
@@ -69,5 +69,29 @@ describe('freezeFigures', () => {
   });
   it('lists cited ids that are not available', () => {
     expect(freezeFigures('{{nav_as}} {{revenue_last_quarter}}', [nav])).toEqual({ missing: ['revenue_last_quarter'] });
+  });
+});
+
+describe('callFigures', () => {
+  it('gives the target, the date and the move from the price at posting', () => {
+    const fs = callFigures({ targetUsd: '0.3', checkDate: '2027-02-28' }, 0.24);
+    expect(fs.map((f) => [f.id, f.group, f.format])).toEqual([
+      ['target_price', 'Call', 'usd_price'],
+      ['target_date', 'Call', 'date'],
+      ['move_to_target', 'Call', 'signed_pct'],
+    ]);
+    expect(fs[0]?.value).toBe(0.3);
+    expect(fs[1]?.value).toBe('2027-02-28');
+    expect(fs[2]?.value).toBeCloseTo(25);
+  });
+
+  it('leaves out what it cannot know yet', () => {
+    expect(callFigures({ targetUsd: null, checkDate: '2027-02-28' }, 0.24).map((f) => f.id)).toEqual(['target_date']);
+    expect(callFigures({ targetUsd: '0.3', checkDate: null }, null).map((f) => f.id)).toEqual(['target_price']);
+  });
+
+  it('sorts first, ahead of 01Resolved data', () => {
+    const market = { id: 'price', label: 'Price', group: 'Market', format: 'usd_price', value: 1 } as const;
+    expect(byGroup([market, ...callFigures({ targetUsd: '2', checkDate: null }, null)])[0]?.id).toBe('target_price');
   });
 });

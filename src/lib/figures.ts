@@ -35,12 +35,42 @@ export function periodId(start: string, interval: Interval): string {
 
 const STEP: Record<Interval, number> = { month: 1, quarter: 3, year: 12 };
 
-const GROUPS = ['Market', 'Treasury', 'Financials', 'Operations', 'Supply', 'Holders', 'Governance', 'ICO'];
+const GROUPS = ['Call', 'Market', 'Treasury', 'Financials', 'Operations', 'Supply', 'Holders', 'Governance', 'ICO'];
 
 /** Groups in reading order, keeping each group's own order. Unknown groups go last. */
 export function byGroup<T extends { readonly group: string }>(figures: readonly T[]): T[] {
   const rank = (g: string) => (GROUPS.includes(g) ? GROUPS.indexOf(g) : GROUPS.length);
   return [...figures].sort((a, b) => rank(a.group) - rank(b.group));
+}
+
+/**
+ * The call's own figures: its target, its check date and the move it needs from `priceUsd`, the price
+ * at posting. Each is left out until the value it needs is known. Move is percent, 0-100 like the others.
+ */
+export function callFigures(
+  call: { readonly targetUsd: string | null; readonly checkDate: string | null },
+  priceUsd: number | null
+): Figure[] {
+  const target = call.targetUsd === null ? null : Number(call.targetUsd);
+  return [
+    ...(target === null
+      ? []
+      : [{ id: 'target_price', label: 'Target price', group: 'Call', format: 'usd_price' as const, value: target }]),
+    ...(call.checkDate === null
+      ? []
+      : [{ id: 'target_date', label: 'Target date', group: 'Call', format: 'date' as const, value: call.checkDate }]),
+    ...(target === null || !priceUsd
+      ? []
+      : [
+          {
+            id: 'move_to_target',
+            label: 'Move to target',
+            group: 'Call',
+            format: 'signed_pct' as const,
+            value: (target / priceUsd - 1) * 100,
+          },
+        ]),
+  ];
 }
 
 /** First day after the period that starts on `start`. */

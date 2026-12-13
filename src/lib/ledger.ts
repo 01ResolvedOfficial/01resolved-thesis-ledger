@@ -5,11 +5,11 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import type { MarketDataAdapter } from '@/adapters/market-data';
-import type { ProjectDataAdapter } from '@/adapters/project-data';
+import type { Figure, ProjectDataAdapter } from '@/adapters/project-data';
 import { isWalletAddress, verifyWalletSignature } from '@/adapters/solana';
 import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, type SignedCall, score } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
-import { type FigureSnapshot, freezeFigures } from '@/lib/figures';
+import { callFigures, type FigureSnapshot, freezeFigures } from '@/lib/figures';
 import { MAX_IMAGE_BYTES, MAX_IMAGES, sha256HexBytes, sniffImage } from '@/lib/images';
 import { type Position, position } from '@/lib/pnl';
 import { HandleTakenError, insertResult, insertThesis, type StoredImage, type Thesis } from '@/lib/theses';
@@ -122,10 +122,12 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
   }
 
   const images = await citedImages(req.body, req.images);
-  const [{ position: p, priceUsd }, figures] = await Promise.all([
+  const cites = variableIds(req.body).length > 0;
+  const [{ position: p, priceUsd }, available] = await Promise.all([
     livePosition(deps, req.wallet, project.slug, project.mint),
-    citedFigures(deps, req.body, project.slug, project.mint),
+    cites ? deps.projects.figures(project.slug, project.mint, dayOf(deps.nowMs)) : [],
   ]);
+  const figures = cites ? citedFigures(deps.nowMs, req.body, [...callFigures(call, priceUsd), ...available]) : null;
   try {
     return await insertThesis(
       deps.db,
@@ -169,19 +171,13 @@ async function citedImages(body: string, uploads: readonly string[]): Promise<St
   });
 }
 
-/** Fetches the figures the body cites now, so the stored values are the server's, never the author's. */
-async function citedFigures(
-  deps: Pick<Deps, 'projects' | 'nowMs'>,
-  body: string,
-  slug: string,
-  mint: string
-): Promise<FigureSnapshot | null> {
-  if (variableIds(body).length === 0) return null;
-  const frozen = freezeFigures(body, await deps.projects.figures(slug, mint, dayOf(deps.nowMs)));
+/** The figures the body cites, from the server's own values and the signed call, never the author's. */
+function citedFigures(nowMs: number, body: string, available: readonly Figure[]): FigureSnapshot {
+  const frozen = freezeFigures(body, available);
   if ('missing' in frozen) {
     throw new PublishError(400, `these figures are not available right now: ${frozen.missing.join(', ')}`);
   }
-  return { at: new Date(deps.nowMs).toISOString(), values: frozen.values };
+  return { at: new Date(nowMs).toISOString(), values: frozen.values };
 }
 
 /** Scores every thesis whose check date has passed and whose 00:00 UTC price is out. Stored once, then read back. */
