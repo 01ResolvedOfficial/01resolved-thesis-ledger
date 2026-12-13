@@ -377,7 +377,15 @@ export function CallChart({
     <div className='flex flex-1 flex-col gap-4'>
       {(pick || action) && (
         <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
-          {pick && <Steps step={pick.step} />}
+          {pick && (
+            <div className='flex items-center gap-4'>
+              <h3 className='whitespace-nowrap font-medium font-open-sauce-one text-general-foreground text-sm'>
+                Publish Thesis
+              </h3>
+              <span className='hidden h-4 w-px bg-general-border xl:block' />
+              <Steps step={pick.step} />
+            </div>
+          )}
           {action}
         </div>
       )}
