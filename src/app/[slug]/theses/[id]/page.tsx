@@ -347,7 +347,7 @@ export default async function ThesisPage({
                 <Rule />
                 <Muted className='flex items-center gap-1.5'>
                   <Lock className='size-3.5 shrink-0' />
-                  Highlighted figures are 01Resolved Data, locked at posting.
+                  01Resolved Data. Locked and published.
                 </Muted>
               </>
             )}
