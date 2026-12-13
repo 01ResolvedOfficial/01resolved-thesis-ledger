@@ -81,8 +81,8 @@ export default async function ThesesPage({
     });
   const filters: { key: Filter; label: string; count: number }[] = [
     { key: 'all', label: 'All', count: theses.length },
-    { key: 'proposals', label: 'On proposals', count: onProposals },
-    { key: 'token', label: `On ${project.symbol}`, count: theses.length - onProposals },
+    { key: 'proposals', label: 'Proposals', count: onProposals },
+    { key: 'token', label: project.symbol, count: theses.length - onProposals },
   ];
   const write = (
     <Link href={`/${slug}/theses/new`} className={buttonClass()}>
