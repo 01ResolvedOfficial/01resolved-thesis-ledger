@@ -1,9 +1,10 @@
 // Primitives with the exact class names 01resolved.com renders for its Text, Button, Card, Badge,
 // Input, Table and pill tabs, so these pages look like its proposal pages and move into
 // 01resolved-web without a diff.
-import { ArrowLeft } from 'lucide-react';
+
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
+import { ArrowLeft } from './icons';
 
 export const cn = (...classes: ReadonlyArray<string | false | null | undefined>): string =>
   classes.filter(Boolean).join(' ');

@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react';
 import { Mark, Wordmark } from './Brand';
+import { Search } from './icons';
 import { ThemeToggle } from './ThemeToggle';
 
 // The 01Resolved top bar. Links leave for the main site, where those pages live.

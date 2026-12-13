@@ -1,7 +1,7 @@
-import { ChevronDown, Plus, SquareDashedMousePointer } from 'lucide-react';
 import Link from 'next/link';
 import { amount, conditionText, date, pct, target, usd } from '@/features/theses/format';
 import { InfoTip } from '@/features/theses/InfoTip';
+import { ChevronDown, Plus, SquareDashedMousePointer } from '@/features/theses/icons';
 import { loadProject, scored } from '@/features/theses/load';
 import { ResultBadge, StanceTag } from '@/features/theses/parts';
 import { Blank, buttonClass, Card, cn, num, PillLink, PillTabs, Table, Td, Th, Tr } from '@/features/theses/ui';

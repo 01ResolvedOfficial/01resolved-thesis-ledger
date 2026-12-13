@@ -1,20 +1,12 @@
 // Project identity, market stats and tabs, with the markup 01resolved.com renders for its project header.
 // Price and 24H come from CoinGecko; FDV, NAV/AS and Prem/Disc from 01Resolved.
 
-import {
-  ChartColumn,
-  Eye,
-  FileText,
-  Gem,
-  Landmark,
-  MessageSquare,
-  ScrollText,
-  SquareArrowOutUpRight,
-} from 'lucide-react';
+import { Landmark, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Project } from '@/adapters/project-data';
 import { pct, usd, usdCompact } from './format';
+import { ChartColumn, Eye, FileText, Gem, Proposals, SquareArrowOutUpRight } from './icons';
 import { StickyHeader } from './StickyHeader';
 import { buttonClass, cn } from './ui';
 
@@ -60,7 +52,7 @@ export function ProjectHeader({
   const tabs = [
     { label: 'Overview', href: `${site}/overview`, icon: <Eye className='size-4' /> },
     { label: 'Financials', href: `${site}/financials`, icon: <Gem className='size-4' /> },
-    { label: 'Proposals', href: `${site}/proposals`, icon: <ScrollText className='size-3.5' /> },
+    { label: 'Proposals', href: `${site}/proposals`, icon: <Proposals className='size-3.5' /> },
     { label: 'Rights', href: `${site}/rights`, icon: <Landmark className='size-3.5' /> },
     { label: 'Reports', href: `${site}/reports`, icon: <FileText className='size-3.5' /> },
     { label: 'Holders', href: `${site}/holders`, icon: <ChartColumn className='size-3.5' /> },

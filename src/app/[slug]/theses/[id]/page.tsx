@@ -1,17 +1,4 @@
-import {
-  Clock,
-  Coins,
-  Fingerprint,
-  History,
-  Lock,
-  Sprout,
-  SquareArrowOutUpRight,
-  Tag,
-  TrendingDown,
-  TrendingUp,
-  Trophy,
-  Wallet,
-} from 'lucide-react';
+import { Fingerprint, History, Sprout, Tag, Trophy } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CallChart } from '@/features/theses/CallChart';
@@ -28,6 +15,7 @@ import {
   usd,
 } from '@/features/theses/format';
 import { InfoTip } from '@/features/theses/InfoTip';
+import { Clock, Coins, Lock, SquareArrowOutUpRight, TrendingDown, TrendingUp, Wallet } from '@/features/theses/icons';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
 import { SignedMessage } from '@/features/theses/SignedMessage';

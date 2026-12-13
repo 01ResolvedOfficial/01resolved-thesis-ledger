@@ -3,8 +3,9 @@
 // The info icon 01resolved.com puts after a heading or metric label. Hover shows a short title,
 // one line and View More; View More opens a side sheet with the full explanation, in sections.
 // The card opens to the right, as on 01resolved.com, or below where the icon sits near the right edge.
-import { Info, X } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { X } from './icons';
 import { cn, TEXT } from './ui';
 
 export interface InfoSection {

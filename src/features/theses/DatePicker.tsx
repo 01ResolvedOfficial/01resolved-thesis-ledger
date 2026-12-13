@@ -2,10 +2,11 @@
 
 // 01resolved-web's DatePicker: an outline trigger showing "Jan 11, 2027" that opens its Calendar.
 // Days are UTC "YYYY-MM-DD" strings, the form the ledger signs and scores.
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DayPicker, getDefaultClassNames } from 'react-day-picker';
 import { date } from './format';
+import { Calendar as CalendarIcon } from './icons';
 import { buttonClass, cn } from './ui';
 
 const toDate = (day: string): Date => {

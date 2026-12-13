@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronRight, CircleCheck, CircleHelp, CircleX, Maximize2, Minimize2, X } from 'lucide-react';
+import { ChevronRight, CircleCheck, CircleHelp, CircleX, Maximize2, Minimize2 } from 'lucide-react';
 // 01Resolved's price and NAV/AS chart, with the call drawn on it: the target as a
 // dashed level, and the span from posting (or today) to the check date shaded.
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -21,6 +21,7 @@ import type { MarketMark } from '@/adapters/project-data';
 import { requiredMove } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
 import { amount, date, pct, usd, usdCompact } from './format';
+import { Check, X } from './icons';
 import { buttonClass, cn } from './ui';
 
 export interface ChartPoint {

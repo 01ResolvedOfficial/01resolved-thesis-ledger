@@ -1,10 +1,11 @@
 // Thesis-specific pieces shared by the list, thesis and author pages.
-import { Check, Clock, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import type { Condition } from '@/lib/calls';
 import { addDays } from '@/lib/days';
 import type { Thesis } from '@/lib/theses';
 import { pct, share, signedUsd } from './format';
+import { Check, Clock, X } from './icons';
 import { Badge, cn, toneOf, toneText } from './ui';
 
 /** Open calls read as Initiated proposals do; checked ones as Approved or Rejected. */

@@ -2,8 +2,9 @@
 
 // 01resolved.com's Snapshot button and share dialog, for one thesis: pick a theme, copy the image or the
 // link, or post to X. The link itself unfurls as the same image, as the page's preview.
-import { Camera, Check, Copy } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Check, Copy } from './icons';
 import { Modal } from './Modal';
 import { buttonClass, cn, inputClass, PillChoice } from './ui';
 

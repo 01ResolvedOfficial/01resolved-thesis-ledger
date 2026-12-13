@@ -1,11 +1,11 @@
 'use client';
 
-// What a thesis is about: the project or one of its proposals, in the dropdown
-// 01resolved.com opens from its search box (a project row, then proposal rows).
-import { Check, ChevronDown, ScrollText } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Project, Proposal } from '@/adapters/project-data';
 import { date } from './format';
+// What a thesis is about: the project or one of its proposals, in the dropdown
+// 01resolved.com opens from its search box (a project row, then proposal rows).
+import { Check, ChevronDown, ScrollText } from './icons';
 import { cn, inputClass } from './ui';
 
 const TEXT = 'selection:bg-[#004386] selection:text-white font-open-sauce-one';

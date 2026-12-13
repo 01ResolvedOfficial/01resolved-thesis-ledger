@@ -2,7 +2,7 @@
 
 import { useWallet } from '@solana/wallet-adapter-react';
 import bs58 from 'bs58';
-import { Lock, Maximize2, Pencil, Play, Wallet as WalletIcon } from 'lucide-react';
+import { Maximize2, Pencil, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -27,6 +27,7 @@ import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartData } from './CallChart';
 import { DatePicker } from './DatePicker';
 import { amount, date, figure, pct, share, shortKey, target as targetText, usd } from './format';
+import { Lock, Wallet as WalletIcon } from './icons';
 import { Modal } from './Modal';
 import { HitRate, Pnl, replayHref } from './parts';
 import { BODY_MAX, ThesisEditor, type VariableOption } from './ThesisEditor';

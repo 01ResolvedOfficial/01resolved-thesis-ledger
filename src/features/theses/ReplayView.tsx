@@ -1,8 +1,5 @@
 'use client';
 
-// Replay: the chart and the inputs share one call. Drag its ends on the chart or edit the
-// fields, then Replay (or let go of a handle) to reload the result with the call in the URL.
-import { ArrowLeft } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useRef, useState, useTransition } from 'react';
 import type { Condition } from '@/lib/calls';
@@ -10,6 +7,9 @@ import { dayStartMs } from '@/lib/days';
 import { CallChart, type ChartData } from './CallChart';
 import { DatePicker } from './DatePicker';
 import { InfoTip } from './InfoTip';
+// Replay: the chart and the inputs share one call. Drag its ends on the chart or edit the
+// fields, then Replay (or let go of a handle) to reload the result with the call in the URL.
+import { ArrowLeft } from './icons';
 import { buttonClass, Card, cn, Field, inputClass, PillChoice, SectionTitle } from './ui';
 
 interface Call {

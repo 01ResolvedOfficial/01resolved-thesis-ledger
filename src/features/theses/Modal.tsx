@@ -1,7 +1,7 @@
 'use client';
 
-import { X } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
+import { X } from './icons';
 import { cn } from './ui';
 
 /** 01resolved.com's dialog: its Sign In panel, one column wide. */

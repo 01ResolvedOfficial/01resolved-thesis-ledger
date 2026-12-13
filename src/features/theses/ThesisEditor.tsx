@@ -3,11 +3,12 @@
 // The thesis drafting dialog, centred like 01Resolved's dialogs: a large editor with light formatting, a Preview tab,
 // and 01Resolved figures to insert by search or by typing "/". Inserted figures are
 // tokens such as {{nav_as}}; the server freezes their values when the thesis is signed.
-import { Bold, ImagePlus, Italic, Link2, List, Search, X } from 'lucide-react';
+import { Bold, ImagePlus, Italic, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAX_IMAGES } from '@/lib/images';
 import { imageHashes, imageRef, token } from '@/lib/thesis-text';
 import { prepareImage } from './attach';
+import { List, Search, X } from './icons';
 import { type ShownVariable, ThesisText } from './ThesisText';
 import { buttonClass, cn, inputClass, PillChoice, TEXT } from './ui';
 
