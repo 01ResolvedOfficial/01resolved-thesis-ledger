@@ -3,14 +3,12 @@ import type { ReactNode } from 'react';
 import { type Inline, parseThesis } from '@/lib/thesis-text';
 import { cn, TEXT } from './ui';
 
-/** A figure in the text: the value inline; on hover, when it is from, what it is and where it came from. */
+/** A figure in the text: the value inline; on hover, when it is from and what it is. */
 export interface ShownVariable {
   readonly label: string;
   readonly value: string;
   /** "Dec 13, 2026, 00:51 UTC" for a posted thesis, "Now" in a draft. */
   readonly when: string;
-  /** The 01Resolved section it comes from, such as Treasury. */
-  readonly group: string;
 }
 
 export function VariableTag({ v }: { v: ShownVariable }) {
@@ -30,10 +28,6 @@ export function VariableTag({ v }: { v: ShownVariable }) {
           <span className='flex items-center justify-between gap-6'>
             <span className='text-general-muted-foreground'>{v.label}</span>
             <span className='font-medium text-general-foreground tabular-nums'>{v.value}</span>
-          </span>
-          <span className='flex items-center justify-between gap-6'>
-            <span className='text-general-muted-foreground'>Source</span>
-            <span className='text-general-muted-foreground'>01Resolved, {v.group}</span>
           </span>
         </span>
       </span>

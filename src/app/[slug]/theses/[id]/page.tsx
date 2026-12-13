@@ -160,7 +160,7 @@ export default async function ThesisPage({
                 vars={Object.fromEntries(
                   (t.figures?.values ?? []).map((f) => [
                     f.id,
-                    { label: f.label, value: figure(f), when: stamp(t.figures?.at ?? t.postedAt), group: f.group },
+                    { label: f.label, value: figure(f), when: stamp(t.figures?.at ?? t.postedAt) },
                   ])
                 )}
               />
