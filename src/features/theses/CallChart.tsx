@@ -384,6 +384,8 @@ export function CallChart({
       : null;
   const pathColor = path && path[1].y < path[0].y ? C.discount : C.premium;
   const data = [...rows, ...forecast];
+  // Under a tenth of the visible range, "Posted" and "Target" would overlap inside the window.
+  const narrow = checkMs !== null && (checkMs - startMs) / (to - from) < 0.1;
   const marker = (value: string, position: 'insideTopLeft' | 'insideTopRight') =>
     ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
 
@@ -471,7 +473,14 @@ export function CallChart({
                   }
                 />
                 {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.call} fillOpacity={0.08} />}
-                <ReferenceLine x={startMs} stroke={C.call} label={marker(startLabel, 'insideTopLeft')} />
+                {/* A call too narrow for both labels side by side drops the start label to a second line. */}
+                <ReferenceLine
+                  x={startMs}
+                  stroke={C.call}
+                  label={
+                    narrow ? { ...marker(startLabel, 'insideTopRight'), dy: 14 } : marker(startLabel, 'insideTopLeft')
+                  }
+                />
                 {/* Only inside the call window: at its edge the label clips and adds nothing. */}
                 {todayMs > startMs + DAY_MS && (checkMs === null || todayMs < checkMs - DAY_MS) && (
                   <ReferenceLine
