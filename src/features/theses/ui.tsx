@@ -8,7 +8,7 @@ import type { ComponentProps, ReactNode } from 'react';
 export const cn = (...classes: ReadonlyArray<string | false | null | undefined>): string =>
   classes.filter(Boolean).join(' ');
 
-const TEXT = 'selection:bg-[#004386] selection:text-white font-open-sauce-one';
+export const TEXT = 'selection:bg-[#004386] selection:text-white font-open-sauce-one';
 
 /** Page heading, styled as the proposal title. The project name in the header is the page's h1. */
 /** Section heading, as "Economic Exposure" on a proposal page. */

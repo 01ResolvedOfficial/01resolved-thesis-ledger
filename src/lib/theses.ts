@@ -3,6 +3,7 @@
 
 import type pg from 'pg';
 import type { Condition, Result, SignedCall } from '@/lib/calls';
+import type { FigureSnapshot } from '@/lib/figures';
 
 export interface Thesis extends SignedCall {
   readonly id: string;
@@ -12,6 +13,8 @@ export interface Thesis extends SignedCall {
   readonly holdingAtPost: number;
   readonly costKnownAtPost: number;
   readonly avgBuyAtPost: number | null;
+  /** Figures the body cites, frozen when it was published. */
+  readonly figures: FigureSnapshot | null;
   readonly result: { readonly result: Result; readonly priceAtCheck: number; readonly scoredAt: string } | null;
 }
 
@@ -40,6 +43,7 @@ type Row = {
   holding_at_post: string;
   cost_known_at_post: string;
   avg_buy_at_post: string | null;
+  figures: FigureSnapshot | null;
   result: Result | null;
   price_at_check: string | null;
   scored_at: Date | null;
@@ -72,6 +76,7 @@ const toThesis = (r: Row): Thesis => ({
   holdingAtPost: Number(r.holding_at_post),
   costKnownAtPost: Number(r.cost_known_at_post),
   avgBuyAtPost: r.avg_buy_at_post === null ? null : Number(r.avg_buy_at_post),
+  figures: r.figures,
   result:
     r.result && r.price_at_check && r.scored_at
       ? { result: r.result, priceAtCheck: Number(r.price_at_check), scoredAt: r.scored_at.toISOString() }
@@ -107,8 +112,8 @@ export async function insertThesis(pool: pg.Pool, t: NewThesis): Promise<string>
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO theses (wallet, project_slug, mint, symbol, proposal_key, proposal_title, condition, target_usd,
          check_date, title, body, posted_at, message, signature, price_at_post, holding_at_post, cost_known_at_post,
-         avg_buy_at_post)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         avg_buy_at_post, figures)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
        RETURNING id`,
       [
         t.wallet,
@@ -129,6 +134,7 @@ export async function insertThesis(pool: pg.Pool, t: NewThesis): Promise<string>
         t.holdingAtPost,
         t.costKnownAtPost,
         t.avgBuyAtPost,
+        t.figures === null ? null : JSON.stringify(t.figures),
       ]
     );
     await client.query('COMMIT');

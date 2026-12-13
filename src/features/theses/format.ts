@@ -1,5 +1,7 @@
 // Display formatting. Numbers come in raw and leave as strings; nothing here rounds stored values.
 
+import type { Figure, FigureFormat } from '@/adapters/project-data';
+
 const fixed = (n: number, digits: number) =>
   n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -42,6 +44,19 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 export const date = (value: string): string =>
   dateFormat.format(new Date(value.length === 10 ? `${value}T00:00:00Z` : value));
 
+const stampFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+});
+
+/** An ISO instant as "Dec 13, 2026, 08:46 UTC". */
+export const stamp = (iso: string): string => `${stampFormat.format(new Date(iso))} UTC`;
+
 /** A target exactly as signed: "0.3" -> "$0.3". */
 export const target = (canonical: string): string => `$${canonical}`;
 
@@ -49,3 +64,21 @@ export const conditionText = (c: 'at_or_above' | 'at_or_below'): string =>
   c === 'at_or_above' ? 'at or above' : 'at or below';
 
 export const shortKey = (key: string): string => `${key.slice(0, 4)}…${key.slice(-4)}`;
+
+const FIGURE_FORMAT: Record<Exclude<FigureFormat, 'text' | 'date'>, (n: number) => string> = {
+  usd: usdCompact,
+  usd_price: usd,
+  signed_usd: signedUsd,
+  pct: (n) => pct(n / 100),
+  signed_pct: (n) => pct(n / 100, true),
+  count: (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 }),
+  tokens: amount,
+  months: (n) => `${fixed(n, 1)} mo`,
+  ratio: (n) => `${fixed(n, 1)}×`,
+};
+
+/** A 01Resolved figure as shown in a thesis. Percent figures arrive as 0-100. */
+export function figure(f: Pick<Figure, 'format' | 'value'>): string {
+  if (typeof f.value === 'string') return f.format === 'date' ? date(f.value) : f.value;
+  return f.format === 'text' || f.format === 'date' ? String(f.value) : FIGURE_FORMAT[f.format](f.value);
+}

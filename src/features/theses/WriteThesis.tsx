@@ -2,14 +2,14 @@
 
 import { useWallet } from '@solana/wallet-adapter-react';
 import bs58 from 'bs58';
-import { Lock, Play, Wallet as WalletIcon } from 'lucide-react';
+import { Lock, Maximize2, Play, Wallet as WalletIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 // Write, preview and sign a thesis. The page sends what the wallet signed; the
 // server rebuilds the same message, verifies it and takes its own position snapshot.
 import type { DailyPrice } from '@/adapters/market-data';
-import type { Project, Proposal } from '@/adapters/project-data';
+import type { Figure, Project, Proposal } from '@/adapters/project-data';
 import {
   type Condition,
   canonicalMessage,
@@ -24,8 +24,9 @@ import { replayWindows } from '@/lib/replay';
 import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartPoint } from './CallChart';
 import { DatePicker } from './DatePicker';
-import { amount, date, pct, share, shortKey, target as targetText, usd } from './format';
+import { amount, date, figure, pct, share, shortKey, target as targetText, usd } from './format';
 import { HitRate, Pnl, replayHref } from './parts';
+import { BODY_MAX, ThesisEditor, type VariableOption } from './ThesisEditor';
 import {
   buttonClass,
   Card,
@@ -107,6 +108,27 @@ export function WriteThesis({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const [figures, setFigures] = useState<readonly VariableOption[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/${project.slug}/theses/api/figures`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ figures: Figure[] }>) : { figures: [] }))
+      .then(({ figures: fs }) => {
+        if (cancelled) return;
+        setFigures(
+          fs.map((f) => {
+            const value = figure(f);
+            return { id: f.id, label: f.label, group: f.group, value, note: `${f.label} now: ${value}` };
+          })
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [project.slug]);
 
   useEffect(() => {
     setLive(null);
@@ -384,16 +406,41 @@ export function WriteThesis({
               />
             </Field>
             <Field label='Why'>
-              <textarea
-                value={body}
-                maxLength={4000}
-                rows={4}
-                onChange={(e) => setBody(e.target.value)}
-                placeholder='Your reasoning'
-                className={cn(textareaClass, 'min-h-24 resize-y')}
-              />
-              <Muted className='text-right tabular-nums'>{body.length} / 4000</Muted>
+              <div className='relative'>
+                <textarea
+                  value={body}
+                  maxLength={BODY_MAX}
+                  rows={4}
+                  onChange={(e) => setBody(e.target.value)}
+                  placeholder='Your reasoning'
+                  className={cn(textareaClass, 'min-h-24 resize-y pr-10')}
+                />
+                <button
+                  type='button'
+                  aria-label='Open the editor'
+                  title='Open the editor to format and add 01Resolved figures'
+                  onClick={() => setDrafting(true)}
+                  className={buttonClass('ghost', 'icon', 'absolute top-0.5 right-0.5')}
+                >
+                  <Maximize2 />
+                </button>
+              </div>
+              <div className='flex items-center justify-between gap-3'>
+                <button
+                  type='button'
+                  onClick={() => setDrafting(true)}
+                  className='cursor-pointer font-open-sauce-one text-general-muted-foreground text-xs hover:underline'
+                >
+                  Format and add figures
+                </button>
+                <Muted className='tabular-nums'>
+                  {body.length} / {BODY_MAX}
+                </Muted>
+              </div>
             </Field>
+            {drafting && (
+              <ThesisEditor value={body} onChange={setBody} variables={figures} onClose={() => setDrafting(false)} />
+            )}
           </div>
 
           {wallet && live && !live.handle && (

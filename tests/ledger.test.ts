@@ -4,7 +4,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MarketDataAdapter } from '@/adapters/market-data';
-import type { ProjectDataAdapter } from '@/adapters/project-data';
+import type { Figure, ProjectDataAdapter } from '@/adapters/project-data';
 import { canonicalMessage, type SignedCall } from '@/lib/calls';
 import { PublishError, publish, withScores } from '@/lib/ledger';
 import { getThesis, insertResult, listTheses } from '@/lib/theses';
@@ -33,6 +33,11 @@ const market: MarketDataAdapter = {
   liquidity: async () => null,
 };
 
+const figuresNow: readonly Figure[] = [
+  { id: 'nav_as', label: 'NAV/AS', group: 'Treasury', format: 'usd_price', value: 0.1719 },
+  { id: 'runway_ex_lp', label: 'Runway excl. LP', group: 'Treasury', format: 'months', value: 8.6 },
+];
+
 const projects: ProjectDataAdapter = {
   projects: async () => [],
   project: async (slug) =>
@@ -51,6 +56,7 @@ const projects: ProjectDataAdapter = {
   history: async () => [],
   proposals: async () => [],
   icoAllocation: async () => null,
+  figures: async () => figuresNow,
 };
 
 describe.skipIf(!url)('ledger on Postgres', () => {
@@ -101,9 +107,19 @@ describe.skipIf(!url)('ledger on Postgres', () => {
       holdingAtPost: 1000,
       costKnownAtPost: 0.4,
       avgBuyAtPost: 0.25,
+      figures: null,
       result: null,
     });
     expect(t?.message).toBe(await canonicalMessage(t as SignedCall));
+  });
+
+  it('freezes the figures a body cites as the server fetched them and refuses unknown ones', async () => {
+    const id = await publish(
+      await signed({ handle: 'figs', body: 'Trades at {{nav_as}} with {{runway_ex_lp}}.' }),
+      deps
+    );
+    expect((await getThesis(pool, id))?.figures).toEqual({ at: new Date(NOW).toISOString(), values: figuresNow });
+    expect(await status(publish(await signed({ handle: 'figs2', body: 'Revenue {{made_up}}' }), deps))).toBe(400);
   });
 
   it('rejects a signature over different terms than submitted', async () => {

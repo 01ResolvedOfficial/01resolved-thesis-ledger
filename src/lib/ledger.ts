@@ -9,8 +9,10 @@ import type { ProjectDataAdapter } from '@/adapters/project-data';
 import { isWalletAddress, verifyWalletSignature } from '@/adapters/solana';
 import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, type SignedCall, score } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
+import { type FigureSnapshot, freezeFigures } from '@/lib/figures';
 import { type Position, position } from '@/lib/pnl';
 import { HandleTakenError, insertResult, insertThesis, type Thesis } from '@/lib/theses';
+import { variableIds } from '@/lib/thesis-text';
 
 export class PublishError extends Error {
   constructor(
@@ -113,7 +115,10 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
     throw new PublishError(401, 'signature does not match this call and wallet');
   }
 
-  const { position: p, priceUsd } = await livePosition(deps, req.wallet, project.slug, project.mint);
+  const [{ position: p, priceUsd }, figures] = await Promise.all([
+    livePosition(deps, req.wallet, project.slug, project.mint),
+    citedFigures(deps, req.body, project.slug, project.mint),
+  ]);
   try {
     return await insertThesis(deps.db, {
       ...call,
@@ -123,12 +128,28 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
       holdingAtPost: p.holding,
       costKnownAtPost: p.costKnown,
       avgBuyAtPost: p.avgBuyUsd,
+      figures,
     });
   } catch (err) {
     if (err instanceof HandleTakenError) throw new PublishError(409, err.message);
     if ((err as { code?: string }).code === '23505') throw new PublishError(409, 'this signature was already used');
     throw err;
   }
+}
+
+/** Fetches the figures the body cites now, so the stored values are the server's, never the author's. */
+async function citedFigures(
+  deps: Pick<Deps, 'projects' | 'nowMs'>,
+  body: string,
+  slug: string,
+  mint: string
+): Promise<FigureSnapshot | null> {
+  if (variableIds(body).length === 0) return null;
+  const frozen = freezeFigures(body, await deps.projects.figures(slug, mint, dayOf(deps.nowMs)));
+  if ('missing' in frozen) {
+    throw new PublishError(400, `these figures are not available right now: ${frozen.missing.join(', ')}`);
+  }
+  return { at: new Date(deps.nowMs).toISOString(), values: frozen.values };
 }
 
 /** Scores every thesis whose check date has passed and whose 00:00 UTC price is out. Stored once, then read back. */

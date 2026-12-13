@@ -4,15 +4,18 @@ import {
   amount,
   conditionText,
   date,
+  figure,
   pct,
   share,
   shortKey,
+  stamp,
   target as targetText,
   usd,
   usdCompact,
 } from '@/features/theses/format';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
 import { HitRate, Pnl, ResultBadge, StanceTag } from '@/features/theses/parts';
+import { ThesisText } from '@/features/theses/ThesisText';
 import {
   BackLink,
   Card,
@@ -127,7 +130,16 @@ export default async function ThesisPage({
 
           <Card className='flex flex-col gap-2'>
             <CardLabel>Why</CardLabel>
-            <p className={cn(TEXT, 'whitespace-pre-wrap text-general-foreground text-sm')}>{t.body}</p>
+            <ThesisText
+              body={t.body}
+              vars={Object.fromEntries(
+                (t.figures?.values ?? []).map((f) => [
+                  f.id,
+                  { label: f.label, value: figure(f), note: `${f.label} at posting: ${figure(f)}` },
+                ])
+              )}
+            />
+            {t.figures && <Muted>01Resolved figures as of posting, {stamp(t.figures.at)}</Muted>}
           </Card>
 
           <Card className='flex flex-col gap-4'>

@@ -36,10 +36,34 @@ export interface IcoAllocation {
   readonly costUsd: number;
 }
 
+export type FigureFormat =
+  | 'usd'
+  | 'usd_price'
+  | 'signed_usd'
+  | 'pct'
+  | 'signed_pct'
+  | 'count'
+  | 'tokens'
+  | 'months'
+  | 'ratio'
+  | 'date'
+  | 'text';
+
+/** One metric a thesis can cite. Period figures carry the period in the label: "Revenue, Q3 2026". */
+export interface Figure {
+  readonly id: string;
+  readonly label: string;
+  readonly group: string;
+  readonly format: FigureFormat;
+  readonly value: number | string;
+}
+
 export interface ProjectDataAdapter {
   projects(): Promise<readonly ProjectSummary[]>;
   project(slug: string): Promise<Project | null>;
   history(slug: string): Promise<readonly ProjectHistoryPoint[]>;
   proposals(slug: string): Promise<readonly Proposal[]>;
   icoAllocation(wallet: string, slug: string): Promise<IcoAllocation | null>;
+  /** Every figure available for the project right now. A source that fails is left out, never guessed. */
+  figures(slug: string, mint: string, today: string): Promise<readonly Figure[]>;
 }
