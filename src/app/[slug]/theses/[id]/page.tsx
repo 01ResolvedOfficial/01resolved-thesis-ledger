@@ -3,8 +3,8 @@ import {
   Coins,
   Fingerprint,
   History,
-  Leaf,
   Lock,
+  Sprout,
   SquareArrowOutUpRight,
   Tag,
   TrendingDown,
@@ -115,8 +115,6 @@ export default async function ThesisPage({
   const horizon = daysBetween(dayOf(postedMs), t.checkDate);
   const replay = replayWindows(prices, t.condition, target / t.priceAtPost, horizon);
   const record = records.get(t.wallet);
-  // No other call by this wallet yet, so there is no record to show.
-  const firstCall = !record || record.posted <= 1;
   // Green when most checked calls hit, red when most missed.
   const accuracyTone =
     record && record.checked > 0
@@ -165,7 +163,7 @@ export default async function ThesisPage({
               <span className={cn('font-medium', toneText[accuracyTone])}>{share(record.hits / record.checked)}</span>
             </span>
           ) : (
-            firstCall && <FirstCall />
+            <NewCaller />
           )}
           <span className='text-general-muted-foreground'>
             Posted <span className='font-medium text-general-foreground'>{stamp(t.postedAt)}</span>
@@ -275,10 +273,8 @@ export default async function ThesisPage({
                     {share(record.hits / record.checked)}
                   </span>
                 </span>
-              ) : firstCall ? (
-                <FirstCall />
               ) : (
-                <Muted>No calls checked yet</Muted>
+                <NewCaller />
               )}
             </div>
             <Rule />
@@ -498,12 +494,11 @@ export default async function ThesisPage({
   );
 }
 
-/** Shown where an accuracy would be when this is the author's first call. */
-function FirstCall() {
+/** Shown where an accuracy would be until one of the author's calls is checked. */
+function NewCaller() {
   return (
-    <span className={cn(TEXT, 'flex items-center gap-1 font-medium text-general-foreground text-xs')}>
-      <Leaf className='size-3.5 text-data-green' />
-      First call
-    </span>
+    <Badge tone='positive' icon={<Sprout />}>
+      New caller
+    </Badge>
   );
 }
