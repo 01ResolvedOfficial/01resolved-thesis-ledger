@@ -282,6 +282,8 @@ export function ProjectHeader({
             <Snapshot
               imagePath={`/api/share/snapshot?type=dao-project&slug=${encodeURIComponent(project.slug)}`}
               shareText=''
+              sharePath={siteHref(`/${project.slug}/overview`)}
+              linkLabel='Link to project overview'
               title={`Share ${project.name} Snapshot`}
               imageAlt={`${project.name} snapshot`}
               downloadName={`${project.slug}-snapshot.png`}

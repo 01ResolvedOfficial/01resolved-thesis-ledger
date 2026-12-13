@@ -22,6 +22,8 @@ const XLogo = () => (
 export function Snapshot({
   imagePath,
   shareText,
+  sharePath,
+  linkLabel = 'Link to this thesis',
   title = 'Share Thesis Snapshot',
   imageAlt = 'Thesis snapshot',
   downloadName = 'thesis-snapshot.png',
@@ -30,6 +32,8 @@ export function Snapshot({
 }: {
   imagePath: string;
   shareText: string;
+  sharePath?: string;
+  linkLabel?: string;
   title?: string;
   imageAlt?: string;
   downloadName?: string;
@@ -45,9 +49,13 @@ export function Snapshot({
   // The page's own address, without tab or paging state, and the site's current theme as the default.
   useEffect(() => {
     if (!open) return;
-    setLink(`${window.location.origin}${window.location.pathname}`);
+    setLink(
+      sharePath
+        ? new URL(sharePath, window.location.origin).href
+        : `${window.location.origin}${window.location.pathname}`
+    );
     setTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark');
-  }, [open]);
+  }, [open, sharePath]);
 
   const src = `${imagePath}${imagePath.includes('?') ? '&' : '?'}theme=${theme}`;
   const flash = (what: 'link' | 'image') => {
@@ -111,7 +119,7 @@ export function Snapshot({
             />
           </div>
           <div className='relative'>
-            <input readOnly value={link} aria-label='Link to this thesis' className={cn(inputClass, 'pr-10')} />
+            <input readOnly value={link} aria-label={linkLabel} className={cn(inputClass, 'pr-10')} />
             <button
               type='button'
               aria-label='Copy link'
