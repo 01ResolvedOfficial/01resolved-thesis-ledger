@@ -280,7 +280,7 @@ export function ProjectHeader({
           <div className='order-1 flex shrink-0 items-center gap-2 md:order-4 md:pb-2.5 group-data-[stuck=true]:md:pb-0'>
             {/* Rendered by the main app's BFF, relative behind the proxy and explicit-origin in standalone mode. */}
             <Snapshot
-              imagePath={siteHref(`/api/share/snapshot?type=dao-project&slug=${encodeURIComponent(project.slug)}`)}
+              imagePath={`/api/share/snapshot?type=dao-project&slug=${encodeURIComponent(project.slug)}`}
               shareText=''
               title={`Share ${project.name} Snapshot`}
               imageAlt={`${project.name} snapshot`}
