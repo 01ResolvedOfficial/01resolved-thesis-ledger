@@ -4,10 +4,12 @@ import {
   Fingerprint,
   History,
   Lock,
-  Receipt,
+  Megaphone,
   SquareArrowOutUpRight,
+  Tag,
   TrendingDown,
   TrendingUp,
+  Trophy,
   Wallet,
 } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -250,7 +252,7 @@ export default async function ThesisPage({
                   className='flex items-baseline gap-1.5'
                   title={`${record.hits} of ${record.checked} checked calls right`}
                 >
-                  <Muted>Accuracy</Muted>
+                  <span className='text-general-muted-foreground text-xs'>Accuracy</span>
                   <span
                     className={cn(
                       TEXT,
@@ -272,19 +274,51 @@ export default async function ThesisPage({
               )}
             </div>
             <Rule />
+            {/* The author's record across every token. */}
             <div className='flex flex-col gap-2.5'>
               <StatRow label='Wallet' icon={<Wallet />}>
                 <a href={`https://solscan.io/account/${t.wallet}`} className='hover:underline'>
                   {shortKey(t.wallet)}
                 </a>
               </StatRow>
+              <StatRow label='Calls' icon={<Megaphone />}>
+                {record?.posted ?? 1}
+              </StatRow>
+              <StatRow label='Wins / Losses' icon={<Trophy />}>
+                {record && record.checked > 0 ? (
+                  <>
+                    <span className={toneText.positive}>{record.hits}</span> /{' '}
+                    <span className={toneText.negative}>{record.checked - record.hits}</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </StatRow>
+            </div>
+            <Rule />
+            {/* This call's position in the token, as it stood at posting. */}
+            <div className='flex flex-col gap-2.5'>
               <StatRow label='Amount' icon={<Coins />}>
-                {amount(t.holdingAtPost)} {t.symbol}
+                {trades === null ? (
+                  `${amount(t.holdingAtPost)} ${t.symbol}`
+                ) : (
+                  <TextLink href={`/${slug}/theses/${t.id}?tab=trades`}>
+                    {amount(t.holdingAtPost)} {t.symbol}
+                  </TextLink>
+                )}
               </StatRow>
               {t.holdingAtPost > 0 && (
                 <>
-                  <StatRow label='Cost known' icon={<Receipt />}>
-                    {share(t.costKnownAtPost)}
+                  {/* Cost is only known for tokens bought by swap or in the ICO. Below 100% the basis says so. */}
+                  <StatRow label='Cost basis' icon={<Tag />}>
+                    <span title={`Cost known for ${share(t.costKnownAtPost)} of the holding`}>
+                      {t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)}
+                      {share(t.costKnownAtPost) !== '100%' && (
+                        <span className='ml-1.5 text-general-muted-foreground text-xs'>
+                          for {share(t.costKnownAtPost)}
+                        </span>
+                      )}
+                    </span>
                   </StatRow>
                   {atNow && (
                     <StatRow label={t.result ? 'PnL at check' : 'PnL today'} icon={<Clock />}>
@@ -293,13 +327,6 @@ export default async function ThesisPage({
                   )}
                 </>
               )}
-              <StatRow label='Number of Trades' icon={<History />}>
-                {trades === null ? (
-                  '—'
-                ) : (
-                  <TextLink href={`/${slug}/theses/${t.id}?tab=trades`}>{trades.length}</TextLink>
-                )}
-              </StatRow>
             </div>
             <Rule />
             <div className='flex flex-col gap-2.5'>
