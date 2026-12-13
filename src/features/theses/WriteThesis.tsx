@@ -426,13 +426,10 @@ export function WriteThesis({
             {!wallet && !connecting && <WalletIcon />}
             {wallet ? 'Publish Thesis' : connecting ? 'Connecting…' : 'Connect Wallet'}
           </button>
-          {wallet && live && (
-            <p className='text-center font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
-              Posting as @{handle || '…'} ({live.position.holding > 0 ? 'Holder, verified' : 'not holding'}) ·{' '}
-              <button type='button' className='underline-offset-2 hover:underline' onClick={() => disconnect()}>
-                Disconnect
-              </button>
-            </p>
+          {wallet && (
+            <button type='button' className={buttonClass('ghost', 'default', 'w-full')} onClick={() => disconnect()}>
+              Disconnect
+            </button>
           )}
         </Card>
       </div>
