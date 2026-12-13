@@ -5,7 +5,7 @@
 const CONTENT_HEADERS = ['content-type', 'cache-control', 'etag'] as const;
 
 export async function GET(req: Request) {
-  const origin = (process.env.RESOLVED_WEB_ORIGIN ?? 'https://01resolved.com').replace(/\/+$/, '');
+  const origin = process.env.RESOLVED_WEB_ORIGIN?.replace(/\/+$/, '') || 'https://01resolved.com';
   const upstream = new URL('/api/share/snapshot', origin);
   upstream.search = new URL(req.url).search;
   const res = await fetch(upstream.href, { cache: 'no-store' });
