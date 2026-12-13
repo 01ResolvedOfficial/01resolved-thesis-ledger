@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { snapshotData } from '@/features/theses/load';
 import { SNAPSHOT_HEIGHT, SNAPSHOT_WIDTH, SnapshotImage } from '@/features/theses/SnapshotImage';
+import { db } from '@/lib/db';
+import { rateLimit, rateSubject } from '@/lib/rate-limit';
 import { errorResponse } from '../../respond';
 
 export const runtime = 'nodejs';
@@ -26,6 +28,7 @@ const loadFonts = () => {
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string; id: string }> }) {
   try {
+    await rateLimit(db(), rateSubject(req), 'snapshot');
     const { slug, id } = await params;
     const theme = new URL(req.url).searchParams.get('theme') === 'light' ? 'light' : 'dark';
     const data = await snapshotData(slug, id);

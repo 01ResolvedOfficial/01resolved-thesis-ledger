@@ -9,20 +9,20 @@ import type { Figure, ProjectDataAdapter } from '@/adapters/project-data';
 import { isWalletAddress, verifyWalletSignature } from '@/adapters/solana';
 import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, type SignedCall, score } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
+import { PublishError } from '@/lib/errors';
 import { callFigures, type FigureSnapshot, freezeFigures } from '@/lib/figures';
 import { MAX_IMAGE_BYTES, MAX_IMAGES, sha256HexBytes, sniffImage } from '@/lib/images';
 import { type Position, position } from '@/lib/pnl';
-import { HandleTakenError, insertResult, insertThesis, type StoredImage, type Thesis } from '@/lib/theses';
+import { hashSubject, rateLimit } from '@/lib/rate-limit';
+import {
+  HandleTakenError,
+  insertResult,
+  insertThesis,
+  type StoredImage,
+  signatureUsed,
+  type Thesis,
+} from '@/lib/theses';
 import { imageHashes, variableIds } from '@/lib/thesis-text';
-
-export class PublishError extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
-    super(message);
-  }
-}
 
 /** How far a signed `postedAt` may be from the server clock. */
 export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
@@ -120,6 +120,9 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
   if (!(await verifyWalletSignature(req.wallet, message, req.signature))) {
     throw new PublishError(401, 'signature does not match this call and wallet');
   }
+  // A copied public signature must not spend the wallet owner's publish allowance.
+  if (await signatureUsed(deps.db, req.signature)) throw new PublishError(409, 'this signature was already used');
+  await rateLimit(deps.db, hashSubject(req.wallet), 'publishWallet', deps.nowMs);
 
   const images = await citedImages(req.body, req.images);
   const cites = variableIds(req.body).length > 0;

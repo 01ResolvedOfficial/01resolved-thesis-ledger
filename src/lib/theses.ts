@@ -96,6 +96,11 @@ export async function handleOf(pool: pg.Pool, wallet: string): Promise<string | 
   return rows[0]?.handle ?? null;
 }
 
+export async function signatureUsed(pool: pg.Pool, signature: string): Promise<boolean> {
+  const { rows } = await pool.query('SELECT 1 FROM theses WHERE signature = $1 LIMIT 1', [signature]);
+  return rows.length > 0;
+}
+
 export async function walletOf(pool: pg.Pool, handle: string): Promise<string | null> {
   const { rows } = await pool.query<{ wallet: string }>('SELECT wallet FROM authors WHERE handle = $1', [handle]);
   return rows[0]?.wallet ?? null;
