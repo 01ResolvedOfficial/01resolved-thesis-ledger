@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SiteFooter, SiteHeader } from '@/features/theses/SiteHeader';
-import { fontOpenSauceOne } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -20,9 +19,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed inline script, no user input */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body
-        className={`${fontOpenSauceOne.variable} flex min-h-screen flex-col bg-background font-open-sauce-one antialiased`}
-      >
+      <body className='flex min-h-screen flex-col bg-background font-open-sauce-one antialiased'>
         <SiteHeader />
         <div className='flex flex-1 flex-col'>{children}</div>
         <SiteFooter />

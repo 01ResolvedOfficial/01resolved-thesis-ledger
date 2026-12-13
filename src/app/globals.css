@@ -1,5 +1,37 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Open Sauce One";
+  src: url("../assets/fonts/open-sauce-one-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Open Sauce One";
+  src: url("../assets/fonts/open-sauce-one-latin-500-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Open Sauce One";
+  src: url("../assets/fonts/open-sauce-one-latin-600-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 600;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Open Sauce One";
+  src: url("../assets/fonts/open-sauce-one-latin-700-normal.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 700;
+  font-style: normal;
+}
+
 /* Light tokens, theme and base layer copied verbatim from 01resolved-web
    (src/styles/globals.css), so its class names work here unchanged. */
 
@@ -727,7 +759,7 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   --font-eb-garamond: var(---font-eb-garamond);
-  --font-open-sauce-one: var(--font-open-sauce-one);
+  --font-open-sauce-one: "Open Sauce One", ui-sans-serif, system-ui, sans-serif;
 
   --color-neutral-50: var(--neutral-50);
   --color-neutral-100: var(--neutral-100);
