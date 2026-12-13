@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronRight, CircleCheck, CircleHelp, CircleX, X } from 'lucide-react';
+import { Check, ChevronRight, CircleCheck, CircleHelp, CircleX, Maximize2, Minimize2, X } from 'lucide-react';
 // 01Resolved's price and NAV/AS chart, with the call drawn on it: the target as a
 // dashed level, and the span from posting (or today) to the check date shaded.
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -292,6 +292,20 @@ export function CallChart({
   pick?: Pick;
   drag?: Drag;
 }) {
+  // Expanded fills the window, as the price chart on 01resolved.com. Escape or the button shrinks it.
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setExpanded(false);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', close);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', close);
+    };
+  }, [expanded]);
+
   // The plot fills whatever height its card gives it, never less than MIN_HEIGHT.
   const box = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(MIN_HEIGHT);
@@ -374,21 +388,32 @@ export function CallChart({
     ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
 
   return (
-    <div className='flex flex-1 flex-col gap-4'>
-      {(pick || action) && (
-        <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
-          {pick && (
-            <div className='flex items-center gap-4'>
-              <h3 className='whitespace-nowrap font-medium font-open-sauce-one text-general-foreground text-sm'>
-                Publish Thesis
-              </h3>
-              <span className='hidden h-4 w-px bg-general-border xl:block' />
-              <Steps step={pick.step} />
-            </div>
-          )}
+    <div
+      className={cn('flex flex-1 flex-col gap-4', expanded && 'fixed inset-0 z-200 bg-general-background p-4 md:p-6')}
+    >
+      <div className='flex flex-col items-stretch justify-start gap-2 md:flex-row md:items-center md:justify-between'>
+        {pick && (
+          <div className='flex items-center gap-4'>
+            <h3 className='whitespace-nowrap font-medium font-open-sauce-one text-general-foreground text-sm'>
+              Publish Thesis
+            </h3>
+            <span className='hidden h-4 w-px bg-general-border xl:block' />
+            <Steps step={pick.step} />
+          </div>
+        )}
+        <div className='flex items-center gap-2 md:ml-auto'>
           {action}
+          <button
+            type='button'
+            aria-label={expanded ? 'Shrink the chart' : 'Expand the chart'}
+            title={expanded ? 'Shrink the chart' : 'Expand the chart'}
+            onClick={() => setExpanded((e) => !e)}
+            className={buttonClass('outline', 'icon', 'size-8')}
+          >
+            {expanded ? <Minimize2 /> : <Maximize2 />}
+          </button>
         </div>
-      )}
+      </div>
 
       <div ref={box} className='relative flex flex-1 font-open-sauce-one' style={{ minHeight: MIN_HEIGHT }}>
         <div className='relative min-w-0 flex-1'>
