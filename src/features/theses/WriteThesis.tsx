@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 // server rebuilds the same message, verifies it and takes its own position snapshot.
 import type { DailyPrice } from '@/adapters/market-data';
 import type { Figure, Project, Proposal } from '@/adapters/project-data';
+import { isWalletAddress } from '@/adapters/solana';
 import {
   type Condition,
   canonicalMessage,
@@ -22,6 +23,7 @@ import { addDays, dayStartMs, daysBetween } from '@/lib/days';
 import { callFigures } from '@/lib/figures';
 import { type Position, pnlAt } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
+import { readSessionCookie } from '@/lib/session-cookie';
 import { imageHashes } from '@/lib/thesis-text';
 import { AboutPicker } from './AboutPicker';
 import { CallChart, type ChartData } from './CallChart';
@@ -86,7 +88,14 @@ export function WriteThesis({
 }) {
   const router = useRouter();
   const { publicKey, signMessage, disconnect, connecting } = useWallet();
-  const wallet = publicKey?.toBase58() ?? null;
+  const connectedWallet = publicKey?.toBase58() ?? null;
+
+  // The 01Resolved sign-in behind the site proxy: its linked wallet posts without connecting or signing.
+  const [account, setAccount] = useState<{ wallet: string; username: string | null } | null>(null);
+  // An explicitly connected wallet wins; the account wallet is the default when nothing is connected.
+  const wallet = connectedWallet ?? account?.wallet ?? null;
+  // Posts from the account wallet are authorized by the verified sign-in, no signature needed.
+  const signInAuth = !!account && wallet === account.wallet;
 
   const [proposalKey, setProposalKey] = useState('');
   const [condition, setCondition] = useState<Condition>('at_or_above');
@@ -115,6 +124,16 @@ export function WriteThesis({
   const [drafting, setDrafting] = useState(false);
   // Attached images by SHA-256, as data URLs, until they are uploaded with the thesis.
   const [images, setImages] = useState<Readonly<Record<string, string>>>({});
+
+  useEffect(() => {
+    const session = readSessionCookie(document.cookie);
+    if (session?.walletAddress && isWalletAddress(session.walletAddress)) {
+      setAccount({ wallet: session.walletAddress, username: session.username });
+      // The account's username is the natural handle; anything already signed under this wallet still wins.
+      const username = session.username;
+      if (username && HANDLE.test(username)) setHandleInput((h) => h || username);
+    }
+  }, []);
 
   // The draft survives leaving the page (Replay, Past odds) and reloads, for this tab only.
   const draftKey = `thesis-draft:${project.slug}`;
@@ -249,7 +268,8 @@ export function WriteThesis({
   const ready = !!targetUsd && dateOk && !!title.trim() && !!body.trim() && !!live && HANDLE.test(handle);
 
   async function signAndPublish() {
-    if (!wallet || !signMessage || !targetUsd) return;
+    if (!wallet || !targetUsd) return;
+    if (!signInAuth && !signMessage) return;
     setBusy(true);
     setError(null);
     try {
@@ -273,7 +293,15 @@ export function WriteThesis({
         wallet,
         postedAt: new Date().toISOString(),
       };
-      const signature = await signMessage(new TextEncoder().encode(await canonicalMessage(call)));
+      // The account wallet is authorized by the verified 01Resolved sign-in; anything else signs.
+      if (!signInAuth && !signMessage) throw new Error('This wallet cannot sign messages');
+      const signature = signInAuth
+        ? null
+        : bs58.encode(
+            await (signMessage as NonNullable<typeof signMessage>)(
+              new TextEncoder().encode(await canonicalMessage(call))
+            )
+          );
       const res = await fetch(`/${project.slug}/theses/api`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -288,7 +316,7 @@ export function WriteThesis({
           handle: call.handle,
           wallet: call.wallet,
           postedAt: call.postedAt,
-          signature: bs58.encode(signature),
+          ...(signature ? { signature } : {}),
           images: uploads,
         }),
       });
@@ -347,7 +375,8 @@ export function WriteThesis({
                 <div className='flex items-center gap-3'>
                   <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
                   <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
-                    Connect a wallet to see your {project.symbol} amount, cost and PnL at your target.
+                    Connect a wallet — or sign in to 01Resolved with one linked — to see your {project.symbol} amount,
+                    cost and PnL at your target.
                   </p>
                 </div>
                 <button
@@ -536,7 +565,7 @@ export function WriteThesis({
             {!wallet && !connecting && <WalletIcon />}
             {wallet ? 'Publish Thesis' : connecting ? 'Connecting…' : 'Connect Wallet'}
           </button>
-          {wallet && (
+          {connectedWallet && (
             <button
               type='button'
               className='mx-auto cursor-pointer font-open-sauce-one text-general-muted-foreground text-xs leading-normal underline-offset-2 hover:text-general-foreground hover:underline'
@@ -545,12 +574,18 @@ export function WriteThesis({
               Disconnect
             </button>
           )}
+          {signInAuth && !connectedWallet && (
+            <p className='mx-auto font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
+              Signed in to 01Resolved{account?.username ? ` as @${account.username}` : ''} — posting from your linked
+              wallet, no signature needed. Connect a wallet to post from a different one.
+            </p>
+          )}
         </Card>
       </div>
 
       {picking && <WalletPicker onClose={() => setPicking(false)} />}
       {confirming && wallet && targetUsd && (
-        <Modal title='Sign to Publish' onClose={() => !busy && setConfirming(false)}>
+        <Modal title={signInAuth ? 'Publish Thesis' : 'Sign to Publish'} onClose={() => !busy && setConfirming(false)}>
           <div className='flex flex-col items-stretch justify-start gap-3'>
             <StatRow label='Token'>{project.symbol}</StatRow>
             <StatRow label='Call'>
@@ -558,7 +593,7 @@ export function WriteThesis({
             </StatRow>
             <StatRow label='Scored On'>{date(checkDate)}, 00:00 UTC</StatRow>
             <StatRow label='Price Now'>{priceUsd ? usd(priceUsd) : '—'}</StatRow>
-            <StatRow label='Posted'>Now, when you sign</StatRow>
+            <StatRow label='Posted'>{signInAuth ? 'Now' : 'Now, when you sign'}</StatRow>
             <StatRow label='Wallet'>{shortKey(wallet)}</StatRow>
           </div>
           <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
@@ -574,11 +609,22 @@ export function WriteThesis({
             >
               Cancel
             </button>
-            <button type='button' disabled={busy || !signMessage} className={buttonClass()} onClick={signAndPublish}>
-              {busy ? 'Waiting for wallet…' : 'Sign and Publish'}
+            <button
+              type='button'
+              disabled={busy || (!signInAuth && !signMessage)}
+              className={buttonClass()}
+              onClick={signAndPublish}
+            >
+              {busy
+                ? signInAuth
+                  ? 'Publishing…'
+                  : 'Waiting for wallet…'
+                : signInAuth
+                  ? 'Publish'
+                  : 'Sign and Publish'}
             </button>
           </div>
-          {!signMessage && (
+          {!signInAuth && !signMessage && (
             <p className='font-open-sauce-one text-data-red text-xs'>This wallet cannot sign messages.</p>
           )}
         </Modal>
