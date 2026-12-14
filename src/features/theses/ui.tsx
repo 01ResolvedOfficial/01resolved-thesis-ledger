@@ -79,6 +79,9 @@ const buttonSize = {
   icon: 'size-9 p-2',
 } as const;
 
+/** Rows-per-page choices for paged tables, as on 01R. */
+export const PAGE_SIZES = [10, 15, 20, 30, 50, 100] as const;
+
 export const buttonClass = (
   variant: keyof typeof buttonVariant = 'default',
   size: keyof typeof buttonSize = 'default',

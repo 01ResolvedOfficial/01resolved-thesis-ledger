@@ -17,6 +17,7 @@ import {
 import { InfoTip } from '@/features/theses/InfoTip';
 import { Clock, Coins, Lock, SquareArrowOutUpRight, TrendingDown, TrendingUp, Wallet } from '@/features/theses/icons';
 import { chartPoints, loadProject, scored } from '@/features/theses/load';
+import { Pagination } from '@/features/theses/Pagination';
 import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
 import { SignedMessage } from '@/features/theses/SignedMessage';
 import { Snapshot } from '@/features/theses/Snapshot';
@@ -31,6 +32,7 @@ import {
   MetricCard,
   Muted,
   num,
+  PAGE_SIZES,
   PillLink,
   PillTabs,
   Rule,
@@ -43,7 +45,7 @@ import {
   toneText,
 } from '@/features/theses/ui';
 import { progressToTarget, requiredMove, sha256Hex } from '@/lib/calls';
-import { addDays, dayOf, dayStartMs, daysBetween } from '@/lib/days';
+import { dayOf, dayStartMs, daysBetween } from '@/lib/days';
 import { db } from '@/lib/db';
 import { pnlAt, tradePnl } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
@@ -51,7 +53,6 @@ import { marketData } from '@/lib/services';
 import { siteHref } from '@/lib/site';
 import { getThesis, hitRecords } from '@/lib/theses';
 
-const TRADE_ROWS = 10;
 const TEXT = 'font-open-sauce-one leading-normal';
 
 // A posted thesis is a signed record, frozen at posting. Only today's price is live: it moves
@@ -80,12 +81,12 @@ export default async function ThesisPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ tab?: string; trades?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string; size?: string }>;
 }) {
   const { slug, id } = await params;
   const query = await searchParams;
   const tab = query.tab === 'trades' ? 'trades' : 'thesis';
-  const allTrades = query.trades === 'all';
+  const size = PAGE_SIZES.find((s) => String(s) === query.size) ?? PAGE_SIZES[0];
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
@@ -93,8 +94,10 @@ export default async function ThesisPage({
     scored([found]),
     chartPoints(slug, found.mint, spot?.usd ?? null),
     marketData().dailyPrices(found.mint),
+    // Every swap since the token's first CoinGecko price, so the table matches the all-time cost basis.
     marketData()
-      .walletTrades(found.wallet, found.mint, addDays(dayOf(Date.parse(found.postedAt)), -30))
+      .dailyPrices(found.mint)
+      .then((p) => marketData().walletTrades(found.wallet, found.mint, p[0]?.day ?? dayOf(Date.parse(found.postedAt))))
       .catch(() => null),
     hitRecords(db(), [found.wallet]),
   ]);
@@ -108,7 +111,9 @@ export default async function ThesisPage({
   const accuracy = record?.checked ? accuracyTone(record.hits, record.checked) : 'neutral';
   // The same hash of the text the wallet signed, so anyone can check the body was not altered.
   const fingerprint = await sha256Hex(t.body);
-  const rows = trades ? (allTrades ? trades : trades.slice(0, TRADE_ROWS)) : [];
+  const pages = Math.max(1, Math.ceil((trades?.length ?? 0) / size));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(query.page)) || 1));
+  const rows = trades ? trades.slice((page - 1) * size, page * size) : [];
 
   // Where the price stands between posting and target: today's while open, the scored one after.
   const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
@@ -392,30 +397,27 @@ export default async function ThesisPage({
               </div>
             )}
             <Card className='flex flex-col gap-4'>
-              <div className='flex flex-wrap items-baseline justify-between gap-2'>
-                <div className='flex items-center gap-2'>
-                  <CardLabel>Trades</CardLabel>
-                  <InfoTip
-                    title='Trade PNL'
-                    summary={`Buys are valued at ${t.result ? 'the price at close' : "today's price"}. Sells are measured against the average buy price at posting.`}
-                    sections={[
-                      {
-                        title: 'Which Trades',
-                        body: `Every ${t.symbol} swap by this wallet from 30 days before posting onward.`,
-                      },
-                      {
-                        title: 'Cost Known',
-                        body: 'Only tokens with a known cost, from swaps or the ICO, are priced. The rest are never priced at zero.',
-                      },
-                    ]}
-                  />
-                </div>
-                <Muted>Since 30 days before posting</Muted>
+              <div className='flex items-center gap-2'>
+                <CardLabel>Trades</CardLabel>
+                <InfoTip
+                  title='Trade PNL'
+                  summary={`Buys are valued at ${t.result ? 'the price at close' : "today's price"}. Sells are measured against the average buy price at posting.`}
+                  sections={[
+                    {
+                      title: 'Which Trades',
+                      body: `Every ${t.symbol} swap by this wallet since ${t.symbol} was listed.`,
+                    },
+                    {
+                      title: 'Cost Known',
+                      body: 'Only tokens with a known cost, from swaps or the ICO, are priced. The rest are never priced at zero.',
+                    },
+                  ]}
+                />
               </div>
               {trades === null ? (
                 <Muted>Trades could not be loaded right now.</Muted>
               ) : rows.length === 0 ? (
-                <Muted>No trades since 30 days before posting.</Muted>
+                <Muted>No {t.symbol} swaps by this wallet.</Muted>
               ) : (
                 <Table>
                   <thead>
@@ -466,10 +468,8 @@ export default async function ThesisPage({
                   </tbody>
                 </Table>
               )}
-              {trades && trades.length > TRADE_ROWS && !allTrades && (
-                <TextLink href={`/${slug}/theses/${t.id}?tab=trades&trades=all`} className='w-fit font-medium text-sm'>
-                  Show all {trades.length} trades
-                </TextLink>
+              {trades && rows.length > 0 && (
+                <Pagination page={page} size={size} total={trades.length} noun='trade' />
               )}
             </Card>
           </>
