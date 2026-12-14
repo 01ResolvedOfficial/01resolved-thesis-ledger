@@ -18,11 +18,11 @@ export function ResultBadge({ thesis }: { thesis: Pick<Thesis, 'result'> }) {
     );
   return thesis.result.result === 'hit' ? (
     <Badge tone='positive' icon={<Check />}>
-      Hit
+      Won
     </Badge>
   ) : (
     <Badge tone='negative' icon={<X />}>
-      Miss
+      Lost
     </Badge>
   );
 }
@@ -109,9 +109,9 @@ export function OddsCount({ hits, windows, horizon }: { hits: number; windows: n
   return (
     <span
       className='font-normal text-general-muted-foreground'
-      title={`${hits} of ${windows} past ${horizon}-day stretches made this move`}
+      title={`Started on each of ${windows} past days, the same ${horizon}-day call would have won ${hits} times`}
     >
-      ({hits} of {windows})
+      ({hits} of {windows} {windows === 1 ? 'day' : 'days'})
     </span>
   );
 }

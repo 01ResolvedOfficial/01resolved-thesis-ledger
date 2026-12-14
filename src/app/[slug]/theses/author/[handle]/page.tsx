@@ -71,7 +71,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
       </div>
 
       <div className='grid grid-cols-2 gap-4 lg:grid-cols-4'>
-        <MetricCard label='Checked Calls' value={checked.length ? `${hits} of ${checked.length} hit` : '0'} />
+        <MetricCard label='Checked Calls' value={checked.length ? `${hits} of ${checked.length} won` : '0'} />
         <MetricCard label='Open Calls' value={open} />
         <MetricCard label='Posted While Holding' value={`${whileHolding} of ${theses.length} calls`} />
         <MetricCard

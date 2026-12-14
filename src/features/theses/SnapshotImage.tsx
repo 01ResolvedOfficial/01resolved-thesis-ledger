@@ -81,8 +81,8 @@ const THEMES = {
 // 01resolved.com's proposal badges: Initiated's clock for an open call, Resolved's check once scored.
 const BADGE = {
   open: { label: 'Open', color: '#F59E0B', dark: '#92400E', light: '#FDE68A' },
-  hit: { label: 'Hit', color: '#737373', dark: '#262626', light: '#E5E5E5' },
-  missed: { label: 'Miss', color: '#737373', dark: '#262626', light: '#E5E5E5' },
+  hit: { label: 'Validated', color: '#737373', dark: '#262626', light: '#E5E5E5' },
+  missed: { label: 'Invalidated', color: '#737373', dark: '#262626', light: '#E5E5E5' },
 } as const;
 
 const CLOCK =
@@ -111,8 +111,8 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
     [
       ['Past Odds', data.pastOdds],
       data.accuracy
-        ? ['Accuracy', data.accuracy.share, data.accuracy.tone === 'neutral' ? undefined : TONE[data.accuracy.tone]]
-        : ['Accuracy', 'New caller', TONE.positive],
+        ? ['Win Rate', data.accuracy.share, data.accuracy.tone === 'neutral' ? undefined : TONE[data.accuracy.tone]]
+        : ['Win Rate', 'New caller', TONE.positive],
       ['Author', `@${clip(data.handle, 14)}`],
     ],
   ];
