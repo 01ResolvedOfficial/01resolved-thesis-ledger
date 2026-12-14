@@ -187,9 +187,9 @@ export type Tone = 'positive' | 'negative' | 'pending' | 'neutral';
 export const accuracyTone = (hits: number, checked: number): Exclude<Tone, 'pending'> =>
   hits * 2 > checked ? 'positive' : hits * 2 < checked ? 'negative' : 'neutral';
 
-/** Colour of a dollar amount. Under half a cent shows as $0, so it is neutral. */
+/** Colour of a dollar amount: red for any loss and green for any gain, however small. */
 export const toneOf = (n: number | null | undefined): Tone =>
-  n === null || n === undefined || Math.abs(n) < 0.005 ? 'neutral' : n > 0 ? 'positive' : 'negative';
+  n === null || n === undefined || n === 0 ? 'neutral' : n > 0 ? 'positive' : 'negative';
 
 export const toneText: Record<Tone, string> = {
   positive: 'text-data-green',

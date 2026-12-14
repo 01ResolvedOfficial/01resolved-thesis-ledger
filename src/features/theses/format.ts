@@ -21,7 +21,11 @@ export function usdCompact(n: number): string {
   return n < 0 && !roundsToZeroUsd(n) ? `−${body}` : body;
 }
 
-export const signedUsd = (n: number): string => `${n > 0 && !roundsToZeroUsd(n) ? '+' : ''}${usdCompact(n)}`;
+/** Gains and losses under half a cent keep their sign: "−<$0.01", never "$0". */
+export function signedUsd(n: number): string {
+  if (n !== 0 && roundsToZeroUsd(n)) return `${n > 0 ? '+' : '−'}<$0.01`;
+  return `${n > 0 ? '+' : ''}${usdCompact(n)}`;
+}
 
 export const amount = (n: number): string =>
   n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: n >= 1000 ? 1 : 2 });
