@@ -280,10 +280,11 @@ export default async function ThesisPage({
               </StatRow>
               <StatRow label='Record' icon={<Trophy />}>
                 {record ? (
-                  <>
-                    {record.hits} won, {record.checked - record.hits} lost
-                    <span className='text-general-muted-foreground'>, {record.posted - record.checked} open</span>
-                  </>
+                  <span className='inline-flex gap-3'>
+                    <span className='text-data-green'>{record.hits} Won</span>
+                    <span className='text-data-red'>{record.checked - record.hits} Lost</span>
+                    <span className='text-general-muted-foreground'>{record.posted - record.checked} Open</span>
+                  </span>
                 ) : (
                   '—'
                 )}
