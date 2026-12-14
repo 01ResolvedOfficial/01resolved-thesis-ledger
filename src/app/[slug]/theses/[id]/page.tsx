@@ -304,7 +304,7 @@ export default async function ThesisPage({
                     </span>
                   </StatRow>
                   {atNow && (
-                    <StatRow label={t.result ? 'PNL at Check' : 'PNL Today'} icon={<Clock />}>
+                    <StatRow label={t.result ? 'PNL at Close' : 'PNL Today'} icon={<Clock />}>
                       <Pnl usd={atNow.usd} ofCost={atNow.pct} />
                     </StatRow>
                   )}
@@ -382,7 +382,7 @@ export default async function ThesisPage({
                 {(
                   [
                     ['PNL at Call', atPost],
-                    [t.result ? 'PNL at Check' : 'PNL Today', atNow],
+                    [t.result ? 'PNL at Close' : 'PNL Today', atNow],
                     // Once checked, the price never reached matters less than the one it ended at.
                     ...(t.result ? [] : ([['PNL at Target', atTarget]] as const)),
                   ] as const
@@ -397,7 +397,7 @@ export default async function ThesisPage({
                   <CardLabel>Trades</CardLabel>
                   <InfoTip
                     title='Trade PNL'
-                    summary={`Buys are valued at ${t.result ? 'the price at check' : "today's price"}. Sells are measured against the average buy price at posting.`}
+                    summary={`Buys are valued at ${t.result ? 'the price at close' : "today's price"}. Sells are measured against the average buy price at posting.`}
                     sections={[
                       {
                         title: 'Which Trades',
