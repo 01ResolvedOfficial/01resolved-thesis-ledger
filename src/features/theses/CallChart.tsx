@@ -208,6 +208,19 @@ const swatchFrame = 'flex h-5.5 shrink-0 items-center gap-1 rounded-full border 
 /** A price picked on the chart, rounded to four decimals like the prices beside it. */
 export const snapLevel = (usdValue: number): number => Number(Math.max(usdValue, 0).toFixed(4));
 
+export type MarkerPosition = 'insideTopLeft' | 'insideTopRight';
+
+/** Drop Today's label one row when another marker is close enough to collide with it on the top row. */
+export function todayMarkerDy({
+  startDistancePx,
+  targetDistancePx,
+}: {
+  startDistancePx: number;
+  targetDistancePx: number | null;
+}): number {
+  return startDistancePx < 72 || (targetDistancePx !== null && targetDistancePx < 72) ? 12 : 0;
+}
+
 /** The check day for a time picked on the chart: no earlier than tomorrow, no later than the last day shown. */
 export function snapDay(t: number, todayMs: number, maxMs: number): string {
   return dayOf(Math.min(Math.max(t, todayMs + DAY_MS), maxMs));
@@ -433,10 +446,18 @@ export function CallChart({
   const pathColor = path && path[1].y < path[0].y ? C.discount : C.premium;
   const data = [...rows, ...forecast];
   // A window too narrow for both labels: "Posted" and "Target" would overlap inside it.
-  // Measured in pixels, so a phone's narrower plot splits them too. 48px is the y axis, 8px the right gap.
-  const narrow = checkMs !== null && ((checkMs - startMs) / (to - from)) * (width - 56) < 110;
-  const marker = (value: string, position: 'insideTopLeft' | 'insideTopRight') =>
-    ({ value, position, fontSize: 10, fill: C.muted, offset: 6 }) as const;
+  // Measured in plot pixels: 48px is the y axis, 8px the right gap, 60px the price-tag rail.
+  const plotWidth = Math.max(width - 116, 1);
+  const narrow = checkMs !== null && ((checkMs - startMs) / (to - from)) * plotWidth < 110;
+  const startPosition: MarkerPosition = narrow ? 'insideTopRight' : 'insideTopLeft';
+  const targetPosition: MarkerPosition = narrow ? 'insideTopLeft' : 'insideTopRight';
+  const pxPerMs = plotWidth / Math.max(to - from, 1);
+  const todayDy = todayMarkerDy({
+    startDistancePx: Math.abs(todayMs - startMs) * pxPerMs,
+    targetDistancePx: checkMs === null ? null : Math.abs(todayMs - checkMs) * pxPerMs,
+  });
+  const marker = (value: string, position: MarkerPosition, dy = 0) =>
+    ({ value, position, fontSize: 10, fill: C.muted, offset: 6, dy }) as const;
 
   const expander = (
     <button
@@ -523,26 +544,18 @@ export function CallChart({
                 />
                 {checkMs !== null && <ReferenceArea x1={startMs} x2={checkMs} fill={C.call} fillOpacity={0.08} />}
                 {/* Too narrow for both labels inside the window: each goes outside its own line instead. */}
-                <ReferenceLine
-                  x={startMs}
-                  stroke={C.call}
-                  label={marker(startLabel, narrow ? 'insideTopRight' : 'insideTopLeft')}
-                />
+                <ReferenceLine x={startMs} stroke={C.call} label={marker(startLabel, startPosition)} />
                 {/* Only inside the call window: at its edge the label clips and adds nothing. */}
-                {todayMs > startMs + DAY_MS && (checkMs === null || todayMs < checkMs - DAY_MS) && (
+                {todayMs > startMs && (checkMs === null || todayMs < checkMs) && (
                   <ReferenceLine
                     x={todayMs}
                     stroke={C.guide}
                     strokeDasharray='3 3'
-                    label={marker('Today', 'insideTopLeft')}
+                    label={marker('Today', 'insideTopLeft', todayDy)}
                   />
                 )}
                 {checkMs !== null && (
-                  <ReferenceLine
-                    x={checkMs}
-                    stroke={C.call}
-                    label={marker('Target', narrow ? 'insideTopLeft' : 'insideTopRight')}
-                  />
+                  <ReferenceLine x={checkMs} stroke={C.call} label={marker('Target', targetPosition)} />
                 )}
                 {markets.map((m) => (
                   <ReferenceLine
