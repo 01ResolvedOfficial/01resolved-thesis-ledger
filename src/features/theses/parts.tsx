@@ -22,7 +22,7 @@ export function ResultBadge({ thesis }: { thesis: Pick<Thesis, 'result'> }) {
     </Badge>
   ) : (
     <Badge tone='negative' icon={<X />}>
-      Missed
+      Miss
     </Badge>
   );
 }

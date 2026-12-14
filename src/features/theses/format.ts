@@ -21,7 +21,15 @@ export function usdCompact(n: number): string {
   return n < 0 && !roundsToZeroUsd(n) ? `−${body}` : body;
 }
 
-export const signedUsd = (n: number): string => `${n > 0 && !roundsToZeroUsd(n) ? '+' : ''}${usdCompact(n)}`;
+/** Below this a gain or loss shows as $0, with no sign and no colour. */
+export const PNL_DUST = 0.00005;
+
+/** Gains and losses under half a cent show four decimals, "−$0.0012", so they keep their sign. */
+export function signedUsd(n: number): string {
+  if (Math.abs(n) < PNL_DUST) return '$0';
+  if (roundsToZeroUsd(n)) return `${n > 0 ? '+' : '−'}$${Math.abs(n).toFixed(4)}`;
+  return `${n > 0 ? '+' : ''}${usdCompact(n)}`;
+}
 
 export const amount = (n: number): string =>
   n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: n >= 1000 ? 1 : 2 });

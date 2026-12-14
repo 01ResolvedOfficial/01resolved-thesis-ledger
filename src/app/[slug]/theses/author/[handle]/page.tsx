@@ -75,7 +75,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
         <MetricCard label='Open Calls' value={open} />
         <MetricCard label='Posted While Holding' value={`${whileHolding} of ${theses.length} calls`} />
         <MetricCard
-          label='Unrealised PnL on Called Tokens'
+          label='Unrealised PNL on Called Tokens'
           value={priced.length ? <span className={toneText[toneOf(unrealised)]}>{signedUsd(unrealised)}</span> : '—'}
         />
       </div>
@@ -90,7 +90,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                 <Th>Call</Th>
                 <Th>Posted</Th>
                 <Th className='text-right'>At posting</Th>
-                <Th className='text-right'>Position at Posting</Th>
+                <Th className='text-right'>Amount at Call</Th>
                 <Th className='text-right'>At check</Th>
                 <Th>Result</Th>
               </tr>
@@ -141,8 +141,8 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                 <Th className='text-right'>Avg. Price</Th>
                 <Th className='text-right'>Cost Known</Th>
                 <Th className='text-right'>Trades</Th>
-                <Th className='text-right'>Unrealised PnL</Th>
-                <Th className='text-right'>Realised PnL</Th>
+                <Th className='text-right'>Unrealised PNL</Th>
+                <Th className='text-right'>Realised PNL</Th>
                 <Th className='text-right'>Last trade</Th>
               </tr>
             </thead>
@@ -179,7 +179,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
           </Table>
           <Muted>
             Only tokens this author has called are shown. Balance from Solana, cost from CoinGecko trades signed by this
-            wallet. Tokens that arrived by transfer have no known cost and are left out of PnL.
+            wallet. Tokens that arrived by transfer have no known cost and are left out of PNL.
           </Muted>
         </Card>
       </section>

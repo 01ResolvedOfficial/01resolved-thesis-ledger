@@ -1,7 +1,7 @@
 // Renders a thesis body from its parsed tree: React elements only, never raw HTML.
 import type { ReactNode } from 'react';
 import { type Inline, parseThesis } from '@/lib/thesis-text';
-import { cn, TEXT } from './ui';
+import { cn, TEXT, type Tone, toneText } from './ui';
 
 /** A figure in the text: the value inline; on hover, when it is from and what it is. */
 export interface ShownVariable {
@@ -10,6 +10,10 @@ export interface ShownVariable {
   /** "Dec 13, 2026, 00:51 UTC" for a posted thesis, "Now" in a draft. */
   readonly when: string;
 }
+
+/** A signed figure ("+32.3%", "−24.2%") is green or red, as changes are across 01R; others stay plain. */
+const signTone = (value: string): Tone =>
+  /^\+/.test(value) ? 'positive' : /^[-−]/.test(value) ? 'negative' : 'neutral';
 
 export function VariableTag({ v }: { v: ShownVariable }) {
   // Spans only: the tag sits inside a paragraph. Shown on hover and on keyboard focus.
@@ -23,11 +27,11 @@ export function VariableTag({ v }: { v: ShownVariable }) {
         {v.value}
       </span>
       <span className='absolute bottom-full left-0 z-20 hidden pb-2 group-focus-within/var:block group-hover/var:block'>
-        <span className='flex min-w-56 flex-col gap-2 whitespace-nowrap rounded-lg border border-general-border bg-popover-popover p-3 text-sm leading-normal shadow-lg'>
+        <span className='flex min-w-56 flex-col gap-2 whitespace-nowrap rounded-md border border-general-border bg-general-background p-3 text-xs leading-normal shadow-md'>
           <span className='font-medium text-general-muted-foreground'>{v.when}</span>
           <span className='flex items-center justify-between gap-6'>
             <span className='text-general-muted-foreground'>{v.label}</span>
-            <span className='font-medium text-general-foreground tabular-nums'>{v.value}</span>
+            <span className={cn('font-semibold tabular-nums', toneText[signTone(v.value)])}>{v.value}</span>
           </span>
         </span>
       </span>

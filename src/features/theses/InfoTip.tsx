@@ -6,7 +6,7 @@
 import { Info } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { X } from './icons';
-import { cn, TEXT } from './ui';
+import { buttonClass, cn, TEXT } from './ui';
 
 export interface InfoSection {
   readonly title: string;
@@ -34,8 +34,8 @@ export function InfoTip({
 
   const head = (
     <>
-      <span className={cn(TEXT, 'font-medium text-base text-popover-popover-foreground')}>{title}</span>
-      <span className={cn(TEXT, 'text-popover-popover-foreground text-sm')}>{summary}</span>
+      <span className={cn(TEXT, 'font-medium text-base text-general-foreground')}>{title}</span>
+      <span className={cn(TEXT, 'text-general-muted-foreground text-sm')}>{summary}</span>
     </>
   );
 
@@ -60,11 +60,11 @@ export function InfoTip({
         >
           <span
             role='tooltip'
-            className='relative flex flex-col gap-1 rounded-lg border border-general-border bg-popover-popover p-4 text-left shadow-lg'
+            className='relative flex flex-col gap-1 rounded-md border border-general-border bg-general-background p-4 text-left shadow-md'
           >
             <span
               className={cn(
-                'absolute size-2.5 rotate-45 rounded-[2px] border-general-border bg-popover-popover',
+                'absolute size-2.5 rotate-45 rounded-[2px] border-general-border bg-general-background',
                 side === 'right'
                   ? '-left-1.5 top-5 -translate-y-1/2 border-b border-l'
                   : '-top-1.5 left-1/2 -translate-x-1/2 border-t border-l'
@@ -74,10 +74,7 @@ export function InfoTip({
             <button
               type='button'
               onClick={() => setSheet(true)}
-              className={cn(
-                TEXT,
-                'mt-2 h-7 w-full cursor-pointer rounded-md border-0 bg-white font-medium text-[#171717] text-sm transition-colors hover:bg-white/80'
-              )}
+              className={buttonClass('secondary', 'sm', 'mt-2 h-7 w-full')}
             >
               View More
             </button>
@@ -96,7 +93,7 @@ export function InfoTip({
             role='dialog'
             aria-modal='true'
             aria-label={title}
-            className='absolute inset-y-0 right-0 flex w-full max-w-md flex-col overflow-y-auto border-general-border border-l bg-popover-popover p-6 text-left shadow-lg'
+            className='absolute inset-y-0 right-0 flex w-full max-w-md flex-col overflow-y-auto border-general-border border-l bg-general-background p-6 text-left shadow-lg'
           >
             <span className='flex items-start justify-between gap-4'>
               <span className='flex flex-col gap-1'>{head}</span>
@@ -111,8 +108,8 @@ export function InfoTip({
             </span>
             {sections.map((s) => (
               <span key={s.title} className='mt-5 flex flex-col gap-2 border-general-border border-t pt-5'>
-                <span className={cn(TEXT, 'font-medium text-popover-popover-foreground text-sm')}>{s.title}</span>
-                <span className={cn(TEXT, 'text-popover-popover-foreground text-sm leading-relaxed')}>{s.body}</span>
+                <span className={cn(TEXT, 'font-medium text-general-foreground text-sm')}>{s.title}</span>
+                <span className={cn(TEXT, 'text-general-muted-foreground text-sm leading-relaxed')}>{s.body}</span>
               </span>
             ))}
           </span>

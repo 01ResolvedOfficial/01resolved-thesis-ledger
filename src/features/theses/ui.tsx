@@ -4,6 +4,7 @@
 
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
+import { PNL_DUST } from './format';
 import { ArrowLeft } from './icons';
 
 export const cn = (...classes: ReadonlyArray<string | false | null | undefined>): string =>
@@ -77,6 +78,9 @@ const buttonSize = {
   sm: 'h-8 px-3 py-1.5',
   icon: 'size-9 p-2',
 } as const;
+
+/** Rows-per-page choices for paged tables, as on 01R. */
+export const PAGE_SIZES = [10, 15, 20, 30, 50, 100] as const;
 
 export const buttonClass = (
   variant: keyof typeof buttonVariant = 'default',
@@ -187,9 +191,9 @@ export type Tone = 'positive' | 'negative' | 'pending' | 'neutral';
 export const accuracyTone = (hits: number, checked: number): Exclude<Tone, 'pending'> =>
   hits * 2 > checked ? 'positive' : hits * 2 < checked ? 'negative' : 'neutral';
 
-/** Colour of a dollar amount. Under half a cent shows as $0, so it is neutral. */
+/** Colour of a dollar amount: red for any loss and green for any gain that shows. */
 export const toneOf = (n: number | null | undefined): Tone =>
-  n === null || n === undefined || Math.abs(n) < 0.005 ? 'neutral' : n > 0 ? 'positive' : 'negative';
+  n === null || n === undefined || Math.abs(n) < PNL_DUST ? 'neutral' : n > 0 ? 'positive' : 'negative';
 
 export const toneText: Record<Tone, string> = {
   positive: 'text-data-green',
@@ -206,11 +210,23 @@ const badgeTone: Record<Tone, string> = {
 };
 
 /** Status badge, as Resolved / Approved / Initiated on proposals. */
-export function Badge({ tone, icon, children }: { tone: Tone; icon?: ReactNode; children: ReactNode }) {
+export function Badge({
+  tone,
+  icon,
+  compact,
+  children,
+}: {
+  tone: Tone;
+  icon?: ReactNode;
+  /** Hugs its text, as 01R's badges inside table rows do; status badges keep a fixed minimum width. */
+  compact?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       className={cn(
-        'flex w-fit min-w-25 flex-nowrap items-center justify-center gap-1 rounded-md border border-general-border bg-general-unofficial-outline px-2 py-0.75',
+        'flex w-fit flex-nowrap items-center justify-center gap-1 rounded-md border border-general-border bg-general-unofficial-outline px-2 py-0.75',
+        !compact && 'min-w-25',
         tone === 'pending' && 'border-amber-200'
       )}
     >

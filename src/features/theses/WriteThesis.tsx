@@ -376,7 +376,7 @@ export function WriteThesis({
                   <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
                   <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
                     Connect a wallet — or sign in to 01Resolved with one linked — to see your {project.symbol} amount,
-                    cost and PnL at your target.
+                    cost and PNL at your target.
                   </p>
                 </div>
                 <button
@@ -633,7 +633,7 @@ export function WriteThesis({
   );
 }
 
-const POSITION_COLUMNS = ['Amount', 'Value', 'Avg. Price', 'Cost Known', 'Unrealised PnL', 'PnL at Target'] as const;
+const POSITION_COLUMNS = ['Amount', 'Value', 'Avg. Price', 'Cost Known', 'Unrealised PNL', 'PNL at Target'] as const;
 
 /** One position row, as the positions table on the author page. */
 function PositionTable({ symbol, cells }: { symbol: string; cells: readonly ReactNode[] }) {
