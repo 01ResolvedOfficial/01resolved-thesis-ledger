@@ -44,6 +44,7 @@ async function signInWithPassword(email: string, password: string): Promise<void
 }
 
 async function startGoogleSignIn(): Promise<void> {
+  sessionStorage.removeItem('thesis-social-signin');
   const callbackURL = `${window.location.pathname}${window.location.search}`;
   const res = await fetch('/auth/sign-in/social', {
     method: 'POST',
@@ -62,7 +63,6 @@ export function SocialSessionBridge() {
   useEffect(() => {
     if (readSessionCookie(document.cookie)) return;
     if (sessionStorage.getItem('thesis-social-signin')) return;
-    sessionStorage.setItem('thesis-social-signin', '1');
     const run = async () => {
       const api = thesisApi('signin-social');
       if (!api) return;
@@ -70,6 +70,7 @@ export function SocialSessionBridge() {
       if (!sessionRes.ok) return;
       const session = (await sessionRes.json()) as { session?: unknown } | null;
       if (!session?.session) return;
+      sessionStorage.setItem('thesis-social-signin', '1');
       const tokenRes = await fetch('/auth/get-access-token', {
         method: 'POST',
         credentials: 'include',
