@@ -125,7 +125,7 @@ export default async function ThesisPage({
   const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
   const progress = now === null ? 0 : progressToTarget(t.priceAtPost, now, target);
   const tone = t.result ? (t.result.result === 'hit' ? 'positive' : 'negative') : 'pending';
-  const verdict = t.result ? (t.result.result === 'hit' ? 'Won' : 'Lost') : 'Open';
+  const verdict = t.result ? (t.result.result === 'hit' ? 'Validated' : 'Invalidated') : 'Open';
 
   // The holding frozen at posting, priced at posting, now (or at check) and at the target. Only the
   // part with a known cost is priced; the card shows that share beside it.
@@ -281,9 +281,8 @@ export default async function ThesisPage({
               <StatRow label='Record' icon={<Trophy />}>
                 {record ? (
                   <>
-                    <span className='text-data-green'>{record.hits} Won</span>,{' '}
-                    <span className='text-data-red'>{record.checked - record.hits} Lost</span>,{' '}
-                    <span className='text-general-muted-foreground'>{record.posted - record.checked} Open</span>
+                    {record.hits} Won, {record.checked - record.hits} Lost
+                    <span className='text-general-muted-foreground'>, {record.posted - record.checked} Open</span>
                   </>
                 ) : (
                   '—'
