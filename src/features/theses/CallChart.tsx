@@ -474,7 +474,7 @@ export function CallChart({
       )}
 
       <div ref={box} className='relative flex flex-1 font-open-sauce-one' style={{ minHeight: MIN_HEIGHT }}>
-        {!(pick || action) && <div className='absolute top-0 right-0 z-10'>{expander}</div>}
+        {!(pick || action) && <div className='absolute top-0 right-0 z-20'>{expander}</div>}
         <div className='relative min-w-0 flex-1'>
           {/* Absolute, so the chart fills the box's height without setting it. Labels may run past its edge. */}
           <div className='absolute inset-0 [&_.recharts-surface]:overflow-visible'>
@@ -1103,15 +1103,15 @@ function TargetTip({
           className='size-2.5 rounded-full border-[1.5px] bg-general-background transition-transform group-hover:scale-125'
           style={{ borderColor: color }}
         />
-        <div className='absolute top-1/2 right-full mr-2 hidden min-w-48 -translate-y-1/2 flex-col gap-2.5 rounded-lg border border-general-border bg-popover-popover p-4 font-open-sauce-one text-sm leading-normal shadow-lg group-hover:flex'>
-          <span className='text-general-muted-foreground'>{axisDate.format(end.x)}</span>
+        <div className='absolute top-1/2 right-full mr-2 hidden min-w-48 -translate-y-1/2 flex-col gap-2 rounded-md border border-general-border bg-general-background p-3 font-open-sauce-one text-xs leading-normal shadow-md group-hover:flex'>
+          <span className='font-medium text-general-muted-foreground'>{axisDate.format(end.x)}</span>
           <div className='flex items-center gap-3'>
             <span className='flex-1 text-general-muted-foreground'>Target Price</span>
-            <span className='font-medium text-popover-popover-foreground tabular-nums'>{usd(end.y)}</span>
+            <span className='font-semibold text-general-foreground tabular-nums'>{usd(end.y)}</span>
           </div>
           <div className='flex items-center gap-3'>
             <span className='flex-1 text-general-muted-foreground'>From Posting</span>
-            <span className='font-medium tabular-nums' style={{ color }}>
+            <span className='font-semibold tabular-nums' style={{ color }}>
               {pct(end.y / start.y - 1, true)}
             </span>
           </div>
@@ -1259,12 +1259,12 @@ function ChartTip({ day, t, layers }: { day: ChartPoint | undefined; t: number; 
     <div key={label} className='flex items-center gap-3'>
       {icon}
       <span className='flex-1 text-general-muted-foreground'>{label}</span>
-      <span className='font-medium text-popover-popover-foreground tabular-nums'>{value}</span>
+      <span className='font-semibold text-general-foreground tabular-nums'>{value}</span>
     </div>
   );
   return (
-    <div className='flex min-w-56 flex-col gap-2.5 rounded-lg border border-general-border bg-popover-popover p-4 font-open-sauce-one text-sm leading-normal shadow-lg'>
-      <span className='text-general-muted-foreground'>{axisDate.format(t)}</span>
+    <div className='flex min-w-48 flex-col gap-2 rounded-md border border-general-border bg-general-background p-3 font-open-sauce-one text-xs leading-normal shadow-md'>
+      <span className='font-medium text-general-muted-foreground'>{axisDate.format(t)}</span>
       {day.price !== undefined && row('Token Price', usd(day.price), mark(<Dash color={C.premium} />))}
       {nav !== undefined && row('NAV/AS', usd(nav), mark(<Dash color={C.nav} />))}
       {nav !== undefined && day.adjSupply !== undefined && row('Adj. Supply', amount(day.adjSupply))}
@@ -1287,7 +1287,7 @@ function ChartTip({ day, t, layers }: { day: ChartPoint | undefined; t: number; 
               />
             )}
             <span className='flex-1 text-general-muted-foreground'>Prem/Disc</span>
-            <span className='font-medium tabular-nums' style={{ color: prem >= 0 ? C.premium : C.discount }}>
+            <span className='font-semibold tabular-nums' style={{ color: prem >= 0 ? C.premium : C.discount }}>
               {pct(prem, true, 2)}
             </span>
           </div>
