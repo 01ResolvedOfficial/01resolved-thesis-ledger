@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SwapTotals } from '@/adapters/market-data';
+import type { SwapTotals, Trade } from '@/adapters/market-data';
 import { pnlAt, position, tradePnl } from '@/lib/pnl';
 
 const swaps = (s: Partial<SwapTotals>): SwapTotals => ({
@@ -124,5 +124,51 @@ describe('tradePnl', () => {
   it('is unknown, never zero, without the price it needs', () => {
     expect(tradePnl({ side: 'buy', amount: 100, priceUsd: 0.2 }, null, 0.2)).toBeNull();
     expect(tradePnl({ side: 'sell', amount: 100, priceUsd: 0.2 }, 0.3, null)).toBeNull();
+  });
+});
+
+describe('position from trades', () => {
+  const trade = (at: string, side: 'buy' | 'sell', amount: number, priceUsd: number): Trade => ({
+    at,
+    side,
+    amount,
+    priceUsd,
+    valueUsd: amount * priceUsd,
+    venue: 'test',
+    txHash: at,
+  });
+
+  it('starts a new cost once the wallet has sold out', () => {
+    // Bought 10 at $10, sold all at $6, then bought 2.98 at $1.97.
+    const trades = [
+      trade('2026-01-01T00:00:00Z', 'buy', 10, 10),
+      trade('2026-03-01T00:00:00Z', 'sell', 10, 6),
+      trade('2026-12-14T00:00:00Z', 'buy', 2.98, 1.97),
+    ];
+    const p = position({ holding: 2.98, priceUsd: 1.97, swaps: null, ico: null, trades });
+    expect(p.avgBuyUsd).toBeCloseTo(1.97, 6);
+    expect(p.unrealisedUsd).toBeCloseTo(0, 6);
+    expect(p.realisedUsd).toBeCloseTo(-40, 6);
+    expect(p.costKnown).toBe(1);
+  });
+
+  it('keeps the average cost through a partial sell', () => {
+    const trades = [
+      trade('2026-01-02T00:00:00Z', 'buy', 100, 2),
+      trade('2026-01-01T00:00:00Z', 'buy', 100, 1),
+      trade('2026-01-03T00:00:00Z', 'sell', 50, 3),
+    ];
+    const p = position({ holding: 150, priceUsd: 2, swaps: null, ico: null, trades });
+    expect(p.avgBuyUsd).toBeCloseTo(1.5, 6);
+    expect(p.unrealisedUsd).toBeCloseTo(75, 6);
+    expect(p.realisedUsd).toBeCloseTo(75, 6);
+  });
+
+  it('refuses a realised figure when more was sold than had a known cost', () => {
+    const trades = [trade('2026-01-01T00:00:00Z', 'buy', 10, 1), trade('2026-01-02T00:00:00Z', 'sell', 30, 2)];
+    const p = position({ holding: 5, priceUsd: 2, swaps: null, ico: null, trades });
+    expect(p.realisedUsd).toBeNull();
+    expect(p.avgBuyUsd).toBeNull();
+    expect(p.costKnown).toBe(0);
   });
 });
