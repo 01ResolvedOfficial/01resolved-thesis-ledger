@@ -70,7 +70,7 @@ describe('same-site links', () => {
       expect(html).toContain(`href="${path}"`);
     }
     expect(html).toContain('Snapshot');
-    expect(html).toContain('M5.00769 2.61646');
+    expect(html).toContain('lucide-message-square');
     for (const href of ['https://umbra.network', 'https://x.com/UmbraPrivacy', 'https://github.com/umbraprivacy']) {
       expect(html).toContain(`href="${href}"`);
     }
