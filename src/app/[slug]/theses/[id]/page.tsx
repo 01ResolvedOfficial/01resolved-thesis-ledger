@@ -152,7 +152,7 @@ export default async function ThesisPage({
               className='text-general-muted-foreground'
               title={`${record.hits} of ${record.checked} checked calls won`}
             >
-              Accuracy{' '}
+              Win Rate{' '}
               <span className={cn('font-medium', toneText[accuracy])}>{share(record.hits / record.checked)}</span>
             </span>
           ) : (
@@ -261,7 +261,7 @@ export default async function ThesisPage({
                   className='flex items-baseline gap-1.5'
                   title={`${record.hits} of ${record.checked} checked calls won`}
                 >
-                  <span className='text-general-muted-foreground text-xs'>Accuracy</span>
+                  <span className='text-general-muted-foreground text-xs'>Win Rate</span>
                   <span className={cn(TEXT, 'font-medium text-base tabular-nums', toneText[accuracy])}>
                     {share(record.hits / record.checked)}
                   </span>

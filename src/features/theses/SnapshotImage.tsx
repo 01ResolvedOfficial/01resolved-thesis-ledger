@@ -111,8 +111,8 @@ export function SnapshotImage({ data, theme }: { data: SnapshotData; theme: Snap
     [
       ['Past Odds', data.pastOdds],
       data.accuracy
-        ? ['Accuracy', data.accuracy.share, data.accuracy.tone === 'neutral' ? undefined : TONE[data.accuracy.tone]]
-        : ['Accuracy', 'New caller', TONE.positive],
+        ? ['Win Rate', data.accuracy.share, data.accuracy.tone === 'neutral' ? undefined : TONE[data.accuracy.tone]]
+        : ['Win Rate', 'New caller', TONE.positive],
       ['Author', `@${clip(data.handle, 14)}`],
     ],
   ];
