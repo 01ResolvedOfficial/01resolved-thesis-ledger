@@ -1,6 +1,8 @@
 import { Fingerprint, History, Sprout, Tag, Trophy } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import type { Trade } from '@/adapters/market-data';
 import { CallChart } from '@/features/theses/CallChart';
 import {
   amount,
@@ -90,15 +92,21 @@ export default async function ThesisPage({
   const found = await getThesis(db(), id);
   if (!found || found.projectSlug !== slug) notFound();
   const { spot } = await loadProject(slug);
-  const [[t], chart, prices, trades, records] = await Promise.all([
+  // Every swap since the token's first CoinGecko price, so the table matches the all-time cost basis.
+  // Fetched only on the Trades tab, and streamed in: the rest of the page never waits for it.
+  const trades =
+    tab === 'trades'
+      ? marketData()
+          .dailyPrices(found.mint)
+          .then((p) =>
+            marketData().walletTrades(found.wallet, found.mint, p[0]?.day ?? dayOf(Date.parse(found.postedAt)))
+          )
+          .catch(() => null)
+      : null;
+  const [[t], chart, prices, records] = await Promise.all([
     scored([found]),
     chartPoints(slug, found.mint, spot?.usd ?? null),
     marketData().dailyPrices(found.mint),
-    // Every swap since the token's first CoinGecko price, so the table matches the all-time cost basis.
-    marketData()
-      .dailyPrices(found.mint)
-      .then((p) => marketData().walletTrades(found.wallet, found.mint, p[0]?.day ?? dayOf(Date.parse(found.postedAt))))
-      .catch(() => null),
     hitRecords(db(), [found.wallet]),
   ]);
   if (!t) notFound();
@@ -111,9 +119,7 @@ export default async function ThesisPage({
   const accuracy = record?.checked ? accuracyTone(record.hits, record.checked) : 'neutral';
   // The same hash of the text the wallet signed, so anyone can check the body was not altered.
   const fingerprint = await sha256Hex(t.body);
-  const pages = Math.max(1, Math.ceil((trades?.length ?? 0) / size));
-  const page = Math.min(pages, Math.max(1, Math.floor(Number(query.page)) || 1));
-  const rows = trades ? trades.slice((page - 1) * size, page * size) : [];
+  const page = Math.max(1, Math.floor(Number(query.page)) || 1);
 
   // Where the price stands between posting and target: today's while open, the scored one after.
   const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
@@ -287,13 +293,9 @@ export default async function ThesisPage({
             {/* This call's position in the token, as it stood at posting. */}
             <div className='flex flex-col gap-2.5'>
               <StatRow label='Amount' icon={<Coins />}>
-                {trades === null ? (
-                  `${amount(t.holdingAtPost)} ${t.symbol}`
-                ) : (
-                  <TextLink href={`/${slug}/theses/${t.id}?tab=trades`}>
-                    {amount(t.holdingAtPost)} {t.symbol}
-                  </TextLink>
-                )}
+                <TextLink href={`/${slug}/theses/${t.id}?tab=trades`}>
+                  {amount(t.holdingAtPost)} {t.symbol}
+                </TextLink>
               </StatRow>
               {t.holdingAtPost > 0 && (
                 <>
@@ -395,7 +397,7 @@ export default async function ThesisPage({
                   value={
                     // A missed call never saw its target price, so there is no PNL there to show.
                     t.result?.result === 'missed' ? (
-                      <span className='font-medium text-data-red'>Target Missed</span>
+                      <span className='font-medium text-data-red'>Missed</span>
                     ) : (
                       <Pnl usd={atTarget?.usd ?? null} ofCost={atTarget?.pct} />
                     )
@@ -421,61 +423,19 @@ export default async function ThesisPage({
                   ]}
                 />
               </div>
-              {trades === null ? (
-                <Muted>Trades could not be loaded right now.</Muted>
-              ) : rows.length === 0 ? (
-                <Muted>No {t.symbol} swaps by this wallet.</Muted>
-              ) : (
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>Timestamp</Th>
-                      <Th>Direction</Th>
-                      <Th>Timing</Th>
-                      <Th className='text-right'>Amount</Th>
-                      <Th className='text-right'>Price</Th>
-                      <Th className='text-right'>Value (USD)</Th>
-                      <Th className='text-right'>PNL</Th>
-                      <Th className='text-right'>Transaction Hash</Th>
-                    </tr>
-                  </thead>
-                  <tbody className='[&_tr:last-child]:border-0'>
-                    {rows.map((tr) => {
-                      const pnl = tradePnl(tr, now, t.avgBuyAtPost);
-                      return (
-                        <Tr key={tr.txHash}>
-                          <Td>{stamp(tr.at)}</Td>
-                          <Td>
-                            <Badge
-                              tone={tr.side === 'buy' ? 'positive' : 'negative'}
-                              icon={tr.side === 'buy' ? <TrendingUp /> : <TrendingDown />}
-                            >
-                              {tr.side === 'buy' ? 'Buy' : 'Sell'}
-                            </Badge>
-                          </Td>
-                          <Td>
-                            <Badge tone='neutral'>{Date.parse(tr.at) >= postedMs ? 'After' : 'Before'}</Badge>
-                          </Td>
-                          <Td className={num}>{amount(tr.amount)}</Td>
-                          <Td className={num}>{usd(tr.priceUsd)}</Td>
-                          <Td className={num}>{usd(tr.valueUsd)}</Td>
-                          <Td className={num}>{pnl === null ? '—' : <Pnl usd={pnl} />}</Td>
-                          <Td className='text-right'>
-                            <a
-                              href={`https://solscan.io/tx/${tr.txHash}`}
-                              className='inline-flex items-center gap-2 hover:underline'
-                            >
-                              {shortKey(tr.txHash)}
-                              <SquareArrowOutUpRight className='size-3.5 text-general-muted-foreground' />
-                            </a>
-                          </Td>
-                        </Tr>
-                      );
-                    })}
-                  </tbody>
-                </Table>
+              {trades && (
+                <Suspense fallback={<Muted>Loading trades…</Muted>}>
+                  <TradesTable
+                    trades={trades}
+                    page={page}
+                    size={size}
+                    symbol={t.symbol}
+                    priceUsd={now}
+                    avgBuyUsd={t.avgBuyAtPost}
+                    postedMs={postedMs}
+                  />
+                </Suspense>
               )}
-              {trades && rows.length > 0 && <Pagination page={page} size={size} total={trades.length} noun='trade' />}
             </Card>
           </>
         )}
@@ -490,5 +450,86 @@ function NewCaller() {
     <Badge tone='positive' icon={<Sprout />}>
       New caller
     </Badge>
+  );
+}
+
+/** The Trades table, streamed in after the rest of the page. */
+async function TradesTable({
+  trades: pending,
+  page,
+  size,
+  symbol,
+  priceUsd,
+  avgBuyUsd,
+  postedMs,
+}: {
+  trades: Promise<readonly Trade[] | null>;
+  page: number;
+  size: number;
+  symbol: string;
+  priceUsd: number | null;
+  avgBuyUsd: number | null;
+  postedMs: number;
+}) {
+  const trades = await pending;
+  if (trades === null) return <Muted>Trades could not be loaded right now.</Muted>;
+  const shown = Math.min(page, Math.max(1, Math.ceil(trades.length / size)));
+  const rows = trades.slice((shown - 1) * size, shown * size);
+  return (
+    <>
+      {rows.length === 0 ? (
+        <Muted>No {symbol} swaps by this wallet.</Muted>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Timestamp</Th>
+              <Th>Direction</Th>
+              <Th>Timing</Th>
+              <Th className='text-right'>Amount</Th>
+              <Th className='text-right'>Price</Th>
+              <Th className='text-right'>Value (USD)</Th>
+              <Th className='text-right'>PNL</Th>
+              <Th className='text-right'>Transaction Hash</Th>
+            </tr>
+          </thead>
+          <tbody className='[&_tr:last-child]:border-0'>
+            {rows.map((tr) => {
+              const pnl = tradePnl(tr, priceUsd, avgBuyUsd);
+              return (
+                <Tr key={tr.txHash}>
+                  <Td>{stamp(tr.at)}</Td>
+                  <Td>
+                    <Badge
+                      tone={tr.side === 'buy' ? 'positive' : 'negative'}
+                      icon={tr.side === 'buy' ? <TrendingUp /> : <TrendingDown />}
+                    >
+                      {tr.side === 'buy' ? 'Buy' : 'Sell'}
+                    </Badge>
+                  </Td>
+                  <Td>
+                    <Badge tone='neutral'>{Date.parse(tr.at) >= postedMs ? 'After' : 'Before'}</Badge>
+                  </Td>
+                  <Td className={num}>{amount(tr.amount)}</Td>
+                  <Td className={num}>{usd(tr.priceUsd)}</Td>
+                  <Td className={num}>{usd(tr.valueUsd)}</Td>
+                  <Td className={num}>{pnl === null ? '—' : <Pnl usd={pnl} />}</Td>
+                  <Td className='text-right'>
+                    <a
+                      href={`https://solscan.io/tx/${tr.txHash}`}
+                      className='inline-flex items-center gap-2 hover:underline'
+                    >
+                      {shortKey(tr.txHash)}
+                      <SquareArrowOutUpRight className='size-3.5 text-general-muted-foreground' />
+                    </a>
+                  </Td>
+                </Tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+      {rows.length > 0 && <Pagination page={shown} size={size} total={trades.length} noun='trade' />}
+    </>
   );
 }
