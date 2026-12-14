@@ -190,7 +190,7 @@ export default async function ThesesPage({
                       <Link
                         href={`/${slug}/theses/author/${t.handle}`}
                         className={cn(CELL, 'hover:underline')}
-                        title={record && record.checked > 0 ? `${record.hits} of ${record.checked} hit` : undefined}
+                        title={record && record.checked > 0 ? `${record.hits} of ${record.checked} won` : undefined}
                       >
                         @{t.handle}
                       </Link>

@@ -18,11 +18,11 @@ export function ResultBadge({ thesis }: { thesis: Pick<Thesis, 'result'> }) {
     );
   return thesis.result.result === 'hit' ? (
     <Badge tone='positive' icon={<Check />}>
-      Hit
+      Won
     </Badge>
   ) : (
     <Badge tone='negative' icon={<X />}>
-      Miss
+      Lost
     </Badge>
   );
 }

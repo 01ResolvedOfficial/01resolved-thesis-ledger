@@ -81,8 +81,8 @@ const THEMES = {
 // 01resolved.com's proposal badges: Initiated's clock for an open call, Resolved's check once scored.
 const BADGE = {
   open: { label: 'Open', color: '#F59E0B', dark: '#92400E', light: '#FDE68A' },
-  hit: { label: 'Hit', color: '#737373', dark: '#262626', light: '#E5E5E5' },
-  missed: { label: 'Miss', color: '#737373', dark: '#262626', light: '#E5E5E5' },
+  hit: { label: 'Won', color: '#737373', dark: '#262626', light: '#E5E5E5' },
+  missed: { label: 'Lost', color: '#737373', dark: '#262626', light: '#E5E5E5' },
 } as const;
 
 const CLOCK =
