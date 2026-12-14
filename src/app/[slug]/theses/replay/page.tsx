@@ -1,5 +1,6 @@
 import { date, pct, share, usd } from '@/features/theses/format';
 import { chartPoints, loadProject } from '@/features/theses/load';
+import { OddsCount } from '@/features/theses/parts';
 import { ReplayView } from '@/features/theses/ReplayView';
 import { Muted, Rule, StatRow } from '@/features/theses/ui';
 import { type Condition, requiredMove } from '@/lib/calls';
@@ -74,7 +75,18 @@ export default async function ReplayPage({
               {pct(move, true)} in {daysBetween(from, to)} days
             </StatRow>
             <StatRow label='Past Odds'>
-              {replay.others.windows ? share(replay.others.hits / replay.others.windows) : '—'}
+              {replay.others.windows ? (
+                <span className='inline-flex items-baseline gap-1.5'>
+                  {share(replay.others.hits / replay.others.windows)}
+                  <OddsCount
+                    hits={replay.others.hits}
+                    windows={replay.others.windows}
+                    horizon={daysBetween(from, to)}
+                  />
+                </span>
+              ) : (
+                '—'
+              )}
             </StatRow>
           </div>
         ) : (

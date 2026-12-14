@@ -92,11 +92,26 @@ export function HitRate({
 }) {
   if (windows === 0) return <>—</>;
   return (
-    <Link
-      href={replayHref(slug, condition, targetUsd, horizon, today)}
-      className='underline decoration-general-muted-foreground decoration-dotted underline-offset-4 hover:decoration-general-foreground'
+    <span className='inline-flex items-baseline gap-1.5'>
+      <Link
+        href={replayHref(slug, condition, targetUsd, horizon, today)}
+        className='underline decoration-general-muted-foreground decoration-dotted underline-offset-4 hover:decoration-general-foreground'
+      >
+        {share(hits / windows)}
+      </Link>
+      <OddsCount hits={hits} windows={windows} horizon={horizon} />
+    </span>
+  );
+}
+
+/** How many past stretches of the same length hit, out of all of them, so a thin history shows as thin. */
+export function OddsCount({ hits, windows, horizon }: { hits: number; windows: number; horizon: number }) {
+  return (
+    <span
+      className='font-normal text-general-muted-foreground'
+      title={`${hits} of ${windows} past ${horizon}-day stretches made this move`}
     >
-      {share(hits / windows)}
-    </Link>
+      ({hits} of {windows})
+    </span>
   );
 }
