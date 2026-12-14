@@ -16,7 +16,7 @@ export interface StoredImage {
 export interface Thesis extends SignedCall {
   readonly id: string;
   readonly message: string;
-  readonly signature: string;
+  readonly signature: string | null;
   readonly priceAtPost: number;
   readonly holdingAtPost: number;
   readonly costKnownAtPost: number;
@@ -46,7 +46,7 @@ type Row = {
   body: string;
   posted_at: Date;
   message: string;
-  signature: string;
+  signature: string | null;
   price_at_post: string;
   holding_at_post: string;
   cost_known_at_post: string;

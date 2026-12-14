@@ -313,7 +313,7 @@ export default async function ThesisPage({
             </div>
             <Rule />
             <div className='flex flex-col gap-2.5'>
-              <StatRow label='Signed' icon={<Clock />}>
+              <StatRow label={t.signature ? 'Signed' : 'Posted'} icon={<Clock />}>
                 {stamp(t.postedAt)}
               </StatRow>
               <StatRow label='Fingerprint' icon={<Fingerprint />}>
@@ -322,7 +322,7 @@ export default async function ThesisPage({
                 </span>
               </StatRow>
             </div>
-            <SignedMessage message={t.message} />
+            <SignedMessage message={t.message} signed={t.signature !== null} />
           </Card>
         </div>
       </div>

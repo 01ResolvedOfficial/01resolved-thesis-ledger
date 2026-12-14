@@ -43,7 +43,8 @@ export const publishRequest = z.object({
   handle: z.string().regex(/^[a-z0-9_]{2,20}$/),
   wallet: z.string().refine(isWalletAddress, 'not a Solana address'),
   postedAt: z.iso.datetime({ precision: 3 }),
-  signature: z.string().min(80).max(100),
+  /** Absent when the post is authorized by a verified 01Resolved sign-in instead of a wallet signature. */
+  signature: z.string().min(80).max(100).optional(),
   /** Base64 bytes of the images the body cites. */
   images: z
     .array(z.string().max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4))
@@ -73,7 +74,11 @@ export async function livePosition(
   return { priceUsd: spot.usd, position: position({ holding, priceUsd: spot.usd, swaps, ico }) };
 }
 
-export async function publish(input: unknown, deps: Deps): Promise<string> {
+/**
+ * `account` is the 01Resolved user the server verified from the sign-in token, when there is one.
+ * A post without a wallet signature is only accepted for that account's own linked wallet.
+ */
+export async function publish(input: unknown, deps: Deps, account?: { wallet: string } | null): Promise<string> {
   const parsed = publishRequest.safeParse(input);
   if (!parsed.success) throw new PublishError(400, parsed.error.issues[0]?.message ?? 'invalid request');
   const req = parsed.data;
@@ -117,11 +122,15 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
     postedAt: req.postedAt,
   };
   const message = await canonicalMessage(call);
-  if (!(await verifyWalletSignature(req.wallet, message, req.signature))) {
-    throw new PublishError(401, 'signature does not match this call and wallet');
+  if (req.signature) {
+    if (!(await verifyWalletSignature(req.wallet, message, req.signature))) {
+      throw new PublishError(401, 'signature does not match this call and wallet');
+    }
+    // A copied public signature must not spend the wallet owner's publish allowance.
+    if (await signatureUsed(deps.db, req.signature)) throw new PublishError(409, 'this signature was already used');
+  } else if (!account || account.wallet !== req.wallet) {
+    throw new PublishError(401, 'connect this wallet or sign in to the 01Resolved account it is linked to');
   }
-  // A copied public signature must not spend the wallet owner's publish allowance.
-  if (await signatureUsed(deps.db, req.signature)) throw new PublishError(409, 'this signature was already used');
   await rateLimit(deps.db, hashSubject(req.wallet), 'publishWallet', deps.nowMs);
 
   const images = await citedImages(req.body, req.images);
@@ -137,7 +146,7 @@ export async function publish(input: unknown, deps: Deps): Promise<string> {
       {
         ...call,
         message,
-        signature: req.signature,
+        signature: req.signature ?? null,
         priceAtPost: priceUsd,
         holdingAtPost: p.holding,
         costKnownAtPost: p.costKnown,

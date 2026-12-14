@@ -205,4 +205,23 @@ describe.skipIf(!url)('ledger on Postgres', () => {
     );
     expect((await getThesis(pool, id))?.result).toMatchObject({ result: 'hit', priceAtCheck: 0.31 });
   });
+
+  it('publishes an unsigned post for the verified sign-in account wallet, with a null signature', async () => {
+    const signer = await wallet();
+    const { signature: _dropped, ...unsigned } = await signed({ handle: 'acct' }, signer);
+    const id = await publish(unsigned, deps, { wallet: signer.address });
+    const t = await getThesis(pool, id);
+    expect(t?.handle).toBe('acct');
+    expect(t?.signature).toBeNull();
+    expect(t?.message).toBe(await canonicalMessage(t as SignedCall));
+  });
+
+  it('rejects an unsigned post without a verified account for that wallet', async () => {
+    const signer = await wallet();
+    const { signature: _dropped, ...unsigned } = await signed({ handle: 'noacct' }, signer);
+    expect(await status(publish(unsigned, deps))).toBe(401);
+    expect(await status(publish(unsigned, deps, null))).toBe(401);
+    // A verified account for a different wallet does not authorize it either.
+    expect(await status(publish(unsigned, deps, { wallet: (await wallet()).address }))).toBe(401);
+  });
 });

@@ -6,7 +6,7 @@ import { Modal } from './Modal';
 import { cn, TEXT } from './ui';
 
 /** The exact text the wallet signed, in a dialog so opening it never resizes the card beside the chart. */
-export function SignedMessage({ message }: { message: string }) {
+export function SignedMessage({ message, signed = true }: { message: string; signed?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -19,10 +19,14 @@ export function SignedMessage({ message }: { message: string }) {
         )}
       >
         <ChevronRight className='size-3.5' />
-        View signed message
+        {signed ? 'View signed message' : 'View posted message'}
       </button>
       {open && (
-        <Modal title='Signed Message' subtitle='The exact text the wallet signed.' onClose={() => setOpen(false)}>
+        <Modal
+          title={signed ? 'Signed Message' : 'Posted Message'}
+          subtitle={signed ? 'The exact text the wallet signed.' : 'The exact terms recorded when this was posted.'}
+          onClose={() => setOpen(false)}
+        >
           <pre className='whitespace-pre-wrap rounded-md bg-general-background-alt p-3 font-open-sauce-one text-general-foreground text-xs leading-relaxed [overflow-wrap:anywhere]'>
             {message}
           </pre>
