@@ -125,7 +125,7 @@ export default async function ThesisPage({
   const now = t.result ? t.result.priceAtCheck : (spot?.usd ?? null);
   const progress = now === null ? 0 : progressToTarget(t.priceAtPost, now, target);
   const tone = t.result ? (t.result.result === 'hit' ? 'positive' : 'negative') : 'pending';
-  const verdict = t.result ? (t.result.result === 'hit' ? 'Hit' : 'Missed') : 'Open';
+  const verdict = t.result ? (t.result.result === 'hit' ? 'Hit' : 'Miss') : 'Open';
 
   // The holding frozen at posting, priced at posting, now (or at check) and at the target. Only the
   // part with a known cost is priced; the card shows that share beside it.
@@ -281,7 +281,8 @@ export default async function ThesisPage({
               <StatRow label='Record' icon={<Trophy />}>
                 {record ? (
                   <>
-                    {record.hits} hit, {record.checked - record.hits} missed
+                    {record.hits} {record.hits === 1 ? 'hit' : 'hits'}, {record.checked - record.hits}{' '}
+                    {record.checked - record.hits === 1 ? 'miss' : 'misses'}
                     <span className='text-general-muted-foreground'>, {record.posted - record.checked} open</span>
                   </>
                 ) : (
@@ -397,7 +398,7 @@ export default async function ThesisPage({
                   value={
                     // A missed call never saw its target price, so there is no PNL there to show.
                     t.result?.result === 'missed' ? (
-                      <span className='font-medium text-data-red'>Missed</span>
+                      <span className='font-medium text-data-red'>Miss</span>
                     ) : (
                       <Pnl usd={atTarget?.usd ?? null} ofCost={atTarget?.pct} />
                     )

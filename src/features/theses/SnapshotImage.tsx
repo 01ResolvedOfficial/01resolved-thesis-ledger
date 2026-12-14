@@ -82,7 +82,7 @@ const THEMES = {
 const BADGE = {
   open: { label: 'Open', color: '#F59E0B', dark: '#92400E', light: '#FDE68A' },
   hit: { label: 'Hit', color: '#737373', dark: '#262626', light: '#E5E5E5' },
-  missed: { label: 'Missed', color: '#737373', dark: '#262626', light: '#E5E5E5' },
+  missed: { label: 'Miss', color: '#737373', dark: '#262626', light: '#E5E5E5' },
 } as const;
 
 const CLOCK =
