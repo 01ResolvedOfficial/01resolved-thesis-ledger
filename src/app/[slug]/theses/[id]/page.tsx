@@ -378,9 +378,7 @@ export default async function ThesisPage({
         ) : (
           <>
             {t.holdingAtPost > 0 && (
-              <div
-                className={cn('grid grid-cols-2 gap-4 md:grid-cols-3', t.result ? 'lg:grid-cols-5' : 'lg:grid-cols-6')}
-              >
+              <div className='grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6'>
                 <MetricCard label='Amount at Call' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
                 <MetricCard label='Avg. Buy Price' value={t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)} />
                 <MetricCard label='Cost Known' value={share(t.costKnownAtPost)} />
@@ -388,12 +386,21 @@ export default async function ThesisPage({
                   [
                     ['PNL at Call', atPost],
                     [t.result ? 'PNL at Close' : 'PNL Today', atNow],
-                    // Once checked, the price never reached matters less than the one it ended at.
-                    ...(t.result ? [] : ([['PNL at Target', atTarget]] as const)),
                   ] as const
                 ).map(([label, p]) => (
                   <MetricCard key={label} label={label} value={<Pnl usd={p?.usd ?? null} ofCost={p?.pct} />} />
                 ))}
+                <MetricCard
+                  label='PNL at Target'
+                  value={
+                    // A missed call never saw its target price, so there is no PNL there to show.
+                    t.result?.result === 'missed' ? (
+                      <span className='font-medium text-data-red'>Target Missed</span>
+                    ) : (
+                      <Pnl usd={atTarget?.usd ?? null} ofCost={atTarget?.pct} />
+                    )
+                  }
+                />
               </div>
             )}
             <Card className='flex flex-col gap-4'>
@@ -468,9 +475,7 @@ export default async function ThesisPage({
                   </tbody>
                 </Table>
               )}
-              {trades && rows.length > 0 && (
-                <Pagination page={page} size={size} total={trades.length} noun='trade' />
-              )}
+              {trades && rows.length > 0 && <Pagination page={page} size={size} total={trades.length} noun='trade' />}
             </Card>
           </>
         )}
