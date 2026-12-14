@@ -90,7 +90,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
                 <Th>Call</Th>
                 <Th>Posted</Th>
                 <Th className='text-right'>At posting</Th>
-                <Th className='text-right'>Position at Call</Th>
+                <Th className='text-right'>Amount at Call</Th>
                 <Th className='text-right'>At check</Th>
                 <Th>Result</Th>
               </tr>

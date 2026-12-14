@@ -376,7 +376,7 @@ export default async function ThesisPage({
               <div
                 className={cn('grid grid-cols-2 gap-4 md:grid-cols-3', t.result ? 'lg:grid-cols-5' : 'lg:grid-cols-6')}
               >
-                <MetricCard label='Position at Call' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
+                <MetricCard label='Amount at Call' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
                 <MetricCard label='Avg. Buy Price' value={t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)} />
                 <MetricCard label='Cost Known' value={share(t.costKnownAtPost)} />
                 {(
