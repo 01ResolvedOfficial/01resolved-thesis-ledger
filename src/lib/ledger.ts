@@ -71,7 +71,16 @@ export async function livePosition(
     deps.market.walletSwapTotals(wallet, mint),
     deps.projects.icoAllocation(wallet, slug),
   ]);
-  return { priceUsd: spot.usd, position: position({ holding, priceUsd: spot.usd, swaps, ico }) };
+  // Lifetime totals are exact until the wallet sells. After a sell, an all-time average would keep
+  // tokens bought and sold long ago in a new buy's cost, so replay the swaps in order instead.
+  const trades = swaps && swaps.soldAmount > 0 ? await allTrades(deps.market, wallet, mint).catch(() => null) : null;
+  return { priceUsd: spot.usd, position: position({ holding, priceUsd: spot.usd, swaps, ico, trades }) };
+}
+
+/** Every swap since the token's first CoinGecko price. */
+async function allTrades(market: Pick<Deps, 'market'>['market'], wallet: string, mint: string) {
+  const prices = await market.dailyPrices(mint);
+  return market.walletTrades(wallet, mint, prices[0]?.day ?? dayOf(Date.now()));
 }
 
 /**

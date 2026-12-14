@@ -26,9 +26,63 @@ export interface PositionInputs {
   readonly priceUsd: number;
   readonly swaps: SwapTotals | null;
   readonly ico: IcoAllocation | null;
+  /**
+   * Every swap, in any order. When given, cost is replayed trade by trade and resets once the
+   * wallet sells out, so tokens bought and sold long ago do not weigh on a new buy.
+   */
+  readonly trades?: readonly Trade[] | null;
 }
 
-export function position({ holding, priceUsd, swaps, ico }: PositionInputs): Position {
+/** Below this the wallet has sold out: what is left is rounding, not a holding. */
+const DUST = 1e-9;
+
+/** Average-cost replay: the tokens still held with a known cost, their cost, and the realised PnL. */
+export function replayCost(
+  trades: readonly Trade[],
+  ico: IcoAllocation | null
+): { amount: number; costUsd: number; realisedUsd: number | null } {
+  let amount = ico?.tokens ?? 0;
+  let costUsd = ico?.costUsd ?? 0;
+  let realisedUsd: number | null = 0;
+  for (const t of [...trades].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (t.side === 'buy') {
+      amount += t.amount;
+      costUsd += t.valueUsd;
+      continue;
+    }
+    // Selling more than had a known cost: some sold tokens came by transfer, so realised is unknown.
+    if (t.amount > amount + DUST) realisedUsd = null;
+    const sold = Math.min(t.amount, amount);
+    if (sold > 0) {
+      const avg = costUsd / amount;
+      if (realisedUsd !== null) realisedUsd += t.valueUsd * (sold / t.amount) - sold * avg;
+      costUsd -= sold * avg;
+      amount -= sold;
+    }
+    if (amount <= DUST) {
+      amount = 0;
+      costUsd = 0;
+    }
+  }
+  return { amount, costUsd, realisedUsd };
+}
+
+export function position({ holding, priceUsd, swaps, ico, trades }: PositionInputs): Position {
+  if (trades) {
+    const lot = replayCost(trades, ico);
+    const avgBuyUsd = lot.amount > 0 ? lot.costUsd / lot.amount : null;
+    const knownAmount = Math.min(holding, lot.amount);
+    return {
+      holding,
+      valueUsd: holding * priceUsd,
+      avgBuyUsd,
+      costKnown: holding > 0 ? knownAmount / holding : 0,
+      knownAmount,
+      unrealisedUsd: pnlAt({ avgBuyUsd, knownAmount }, priceUsd)?.usd ?? null,
+      realisedUsd: lot.realisedUsd,
+      trades: trades.length,
+    };
+  }
   const acquired = (ico?.tokens ?? 0) + (swaps?.boughtAmount ?? 0);
   const cost = (ico?.costUsd ?? 0) + (swaps?.boughtUsd ?? 0);
   const sold = swaps?.soldAmount ?? 0;
