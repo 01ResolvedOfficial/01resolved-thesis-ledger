@@ -14,7 +14,14 @@ export function db(): pg.Pool {
   if (!globalForPool.thesisPool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error('DATABASE_URL is not set');
-    globalForPool.thesisPool = new pg.Pool({ connectionString, max: 5 });
+    // A new connection to the database costs about 2 s, a query on an open one about 0.25 s. Keep
+    // idle connections for 5 minutes (pg closes them after 10 s by default) so visits reuse them.
+    globalForPool.thesisPool = new pg.Pool({
+      connectionString,
+      max: 5,
+      idleTimeoutMillis: 5 * 60_000,
+      keepAlive: true,
+    });
   }
   return globalForPool.thesisPool;
 }

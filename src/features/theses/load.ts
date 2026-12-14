@@ -25,6 +25,9 @@ export const loadProject = cache(async (slug: string) => {
   return { project, spot };
 });
 
+/** One thesis, read once per request however many parts of the page ask for it. */
+export const thesisById = cache((id: string) => getThesis(db(), id));
+
 /** Scores any thesis that has come due, then returns them all. */
 export const scored = (theses: readonly Thesis[]) =>
   withScores(theses, { db: db(), market: marketData(), nowMs: Date.now() });

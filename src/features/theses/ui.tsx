@@ -210,11 +210,23 @@ const badgeTone: Record<Tone, string> = {
 };
 
 /** Status badge, as Resolved / Approved / Initiated on proposals. */
-export function Badge({ tone, icon, children }: { tone: Tone; icon?: ReactNode; children: ReactNode }) {
+export function Badge({
+  tone,
+  icon,
+  compact,
+  children,
+}: {
+  tone: Tone;
+  icon?: ReactNode;
+  /** Hugs its text, as 01R's badges inside table rows do; status badges keep a fixed minimum width. */
+  compact?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       className={cn(
-        'flex w-fit min-w-25 flex-nowrap items-center justify-center gap-1 rounded-md border border-general-border bg-general-unofficial-outline px-2 py-0.75',
+        'flex w-fit flex-nowrap items-center justify-center gap-1 rounded-md border border-general-border bg-general-unofficial-outline px-2 py-0.75',
+        !compact && 'min-w-25',
         tone === 'pending' && 'border-amber-200'
       )}
     >

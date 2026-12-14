@@ -18,7 +18,7 @@ import {
 } from '@/features/theses/format';
 import { InfoTip } from '@/features/theses/InfoTip';
 import { Clock, Coins, Lock, SquareArrowOutUpRight, TrendingDown, TrendingUp, Wallet } from '@/features/theses/icons';
-import { chartPoints, loadProject, scored } from '@/features/theses/load';
+import { chartPoints, loadProject, scored, thesisById } from '@/features/theses/load';
 import { Pagination } from '@/features/theses/Pagination';
 import { HitRate, Pnl, StanceTag } from '@/features/theses/parts';
 import { SignedMessage } from '@/features/theses/SignedMessage';
@@ -53,7 +53,7 @@ import { pnlAt, tradePnl } from '@/lib/pnl';
 import { replayWindows } from '@/lib/replay';
 import { marketData } from '@/lib/services';
 import { siteHref } from '@/lib/site';
-import { getThesis, hitRecords } from '@/lib/theses';
+import { hitRecords } from '@/lib/theses';
 
 const TEXT = 'font-open-sauce-one leading-normal';
 
@@ -66,7 +66,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string; id: string }>;
 }): Promise<Metadata> {
   const { slug, id } = await params;
-  const t = await getThesis(db(), id);
+  const t = await thesisById(id);
   if (!t || t.projectSlug !== slug) return {};
   const image = { url: `/${slug}/theses/api/snapshot/${id}?theme=dark`, width: 1200, height: 630, alt: t.title };
   const description = `${t.symbol} ${conditionText(t.condition)} ${targetText(t.targetUsd)} by ${date(t.checkDate)}. A wallet-signed call on 01Resolved.`;
@@ -89,9 +89,9 @@ export default async function ThesisPage({
   const query = await searchParams;
   const tab = query.tab === 'trades' ? 'trades' : 'thesis';
   const size = PAGE_SIZES.find((s) => String(s) === query.size) ?? PAGE_SIZES[0];
-  const found = await getThesis(db(), id);
+  // Two separate round trips, run side by side.
+  const [found, { spot }] = await Promise.all([thesisById(id), loadProject(slug)]);
   if (!found || found.projectSlug !== slug) notFound();
-  const { spot } = await loadProject(slug);
   // Every swap since the token's first CoinGecko price, so the table matches the all-time cost basis.
   // Fetched only on the Trades tab, and streamed in: the rest of the page never waits for it.
   const trades =
@@ -281,7 +281,7 @@ export default async function ThesisPage({
               <StatRow label='Record' icon={<Trophy />}>
                 {record ? (
                   <>
-                    {record.hits} won, {record.checked - record.hits} lost
+                    {record.hits} hit, {record.checked - record.hits} missed
                     <span className='text-general-muted-foreground'>, {record.posted - record.checked} open</span>
                   </>
                 ) : (
@@ -501,6 +501,7 @@ async function TradesTable({
                   <Td>{stamp(tr.at)}</Td>
                   <Td>
                     <Badge
+                      compact
                       tone={tr.side === 'buy' ? 'positive' : 'negative'}
                       icon={tr.side === 'buy' ? <TrendingUp /> : <TrendingDown />}
                     >
@@ -508,7 +509,9 @@ async function TradesTable({
                     </Badge>
                   </Td>
                   <Td>
-                    <Badge tone='neutral'>{Date.parse(tr.at) >= postedMs ? 'After' : 'Before'}</Badge>
+                    <Badge compact tone='neutral'>
+                      {Date.parse(tr.at) >= postedMs ? 'After' : 'Before'}
+                    </Badge>
                   </Td>
                   <Td className={num}>{amount(tr.amount)}</Td>
                   <Td className={num}>{usd(tr.priceUsd)}</Td>
