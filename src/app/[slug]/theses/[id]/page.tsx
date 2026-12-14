@@ -304,7 +304,7 @@ export default async function ThesisPage({
                     </span>
                   </StatRow>
                   {atNow && (
-                    <StatRow label={t.result ? 'PnL at Check' : 'PnL Today'} icon={<Clock />}>
+                    <StatRow label={t.result ? 'PNL at Check' : 'PNL Today'} icon={<Clock />}>
                       <Pnl usd={atNow.usd} ofCost={atNow.pct} />
                     </StatRow>
                   )}
@@ -373,15 +373,18 @@ export default async function ThesisPage({
         ) : (
           <>
             {t.holdingAtPost > 0 && (
-              <div className='grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6'>
-                <MetricCard label='Held at Posting' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
+              <div
+                className={cn('grid grid-cols-2 gap-4 md:grid-cols-3', t.result ? 'lg:grid-cols-5' : 'lg:grid-cols-6')}
+              >
+                <MetricCard label='Position at Call' value={`${amount(t.holdingAtPost)} ${t.symbol}`} />
                 <MetricCard label='Avg. Buy Price' value={t.avgBuyAtPost === null ? '—' : usd(t.avgBuyAtPost)} />
                 <MetricCard label='Cost Known' value={share(t.costKnownAtPost)} />
                 {(
                   [
-                    ['PnL at Posting', atPost],
-                    [t.result ? 'PnL at Check' : 'PnL Today', atNow],
-                    ['PnL at Target', atTarget],
+                    ['PNL at Call', atPost],
+                    [t.result ? 'PNL at Check' : 'PNL Today', atNow],
+                    // Once checked, the price never reached matters less than the one it ended at.
+                    ...(t.result ? [] : ([['PNL at Target', atTarget]] as const)),
                   ] as const
                 ).map(([label, p]) => (
                   <MetricCard key={label} label={label} value={<Pnl usd={p?.usd ?? null} ofCost={p?.pct} />} />
@@ -393,7 +396,7 @@ export default async function ThesisPage({
                 <div className='flex items-center gap-2'>
                   <CardLabel>Trades</CardLabel>
                   <InfoTip
-                    title='Trade PnL'
+                    title='Trade PNL'
                     summary={`Buys are valued at ${t.result ? 'the price at check' : "today's price"}. Sells are measured against the average buy price at posting.`}
                     sections={[
                       {
@@ -423,7 +426,7 @@ export default async function ThesisPage({
                       <Th className='text-right'>Amount</Th>
                       <Th className='text-right'>Price</Th>
                       <Th className='text-right'>Value (USD)</Th>
-                      <Th className='text-right'>PnL</Th>
+                      <Th className='text-right'>PNL</Th>
                       <Th className='text-right'>Transaction Hash</Th>
                     </tr>
                   </thead>

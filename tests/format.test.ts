@@ -8,8 +8,9 @@ describe('amounts that round to zero', () => {
   });
 
   it('keep their sign as gains and losses', () => {
-    expect(signedUsd(-0.0004)).toBe('−<$0.01');
-    expect(signedUsd(0.0004)).toBe('+<$0.01');
+    expect(signedUsd(-0.0012)).toBe('−$0.0012');
+    expect(signedUsd(0.0004)).toBe('+$0.0004');
+    expect(signedUsd(-0.00001)).toBe('$0');
     expect(signedUsd(0)).toBe('$0');
   });
 
@@ -22,6 +23,7 @@ describe('amounts that round to zero', () => {
     expect(toneOf(-0.0004)).toBe('negative');
     expect(toneOf(0.0004)).toBe('positive');
     expect(toneOf(0)).toBe('neutral');
+    expect(toneOf(-0.00001)).toBe('neutral');
     expect(toneOf(-0.08)).toBe('negative');
     expect(toneOf(0.08)).toBe('positive');
   });
