@@ -1,7 +1,7 @@
 // Project identity, market stats and tabs, with the markup 01resolved.com renders for its project header.
 // Price and 24H come from CoinGecko; FDV, NAV/AS and Prem/Disc from 01Resolved.
 
-import { Landmark } from 'lucide-react';
+import { Landmark, MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, ProjectSocialType } from '@/adapters/project-data';
 import { siteHref } from '@/lib/site';
@@ -17,7 +17,6 @@ import {
   Info,
   Proposals,
   SquareArrowOutUpRight,
-  Target,
   Telegram,
   TrendingUp,
   Twitter,
@@ -106,7 +105,7 @@ export function ProjectHeader({
     { label: 'Rights', href: siteHref(`/${project.slug}/rights`), icon: <Landmark className='size-3.5' /> },
     { label: 'Reports', href: siteHref(`/${project.slug}/reports`), icon: <FileText className='size-3.5' /> },
     { label: 'Holders', href: siteHref(`/${project.slug}/holders`), icon: <ChartColumn className='size-3.5' /> },
-    { label: 'Theses', href: `/${project.slug}/theses`, icon: <Target className='size-3.5' />, active: true },
+    { label: 'Theses', href: `/${project.slug}/theses`, icon: <MessageSquare className='size-3.5' />, active: true },
   ];
   const socials = [
     ...(project.url ? [{ type: 'website' as const, value: project.url }] : []),
