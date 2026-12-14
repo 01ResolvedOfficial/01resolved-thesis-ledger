@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveWindow, snapDay, snapLevel, spreadTags, toRows, yTicks } from '@/features/theses/CallChart';
+import { moveWindow, snapDay, snapLevel, spreadTags, todayMarkerDy, toRows, yTicks } from '@/features/theses/CallChart';
 
 describe('yTicks', () => {
   it('steps evenly from zero to a round top', () => {
@@ -70,5 +70,19 @@ describe('spreadTags', () => {
     expect(spreadTags([100, 92])).toEqual([106, 86]);
     const three = spreadTags([50, 52, 54]);
     expect(three).toEqual([32, 52, 72]);
+  });
+});
+
+describe('todayMarkerDy', () => {
+  it('keeps Today on the top row when labels are far apart', () => {
+    expect(todayMarkerDy({ startDistancePx: 120, targetDistancePx: 160 })).toBe(0);
+  });
+
+  it('drops Today one row near Posted', () => {
+    expect(todayMarkerDy({ startDistancePx: 20, targetDistancePx: 160 })).toBe(12);
+  });
+
+  it('drops Today one row near Target', () => {
+    expect(todayMarkerDy({ startDistancePx: 120, targetDistancePx: 20 })).toBe(12);
   });
 });

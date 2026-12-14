@@ -12,6 +12,7 @@ export const RATE_LIMITS = {
   publish: { limit: 6, windowMs: 60 * 60_000 },
   publishWallet: { limit: 5, windowMs: 24 * 60 * 60_000 },
   position: { limit: 60, windowMs: 60 * 60_000 },
+  signin: { limit: 20, windowMs: 60 * 60_000 },
   figures: { limit: 60, windowMs: 60 * 60_000 },
   snapshot: { limit: 120, windowMs: 60 * 60_000 },
 } as const;

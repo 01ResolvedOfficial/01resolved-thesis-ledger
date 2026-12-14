@@ -229,7 +229,7 @@ export default async function ThesisPage({
                   ? `Scored at ${usd(t.result.priceAtCheck)}`
                   : now === null
                     ? 'Today’s price is not available'
-                    : `${pct(requiredMove(now, target), true)} from target`}
+                    : `${pct(requiredMove(now, target), true)} to target`}
               </p>
             </div>
             <Rule />

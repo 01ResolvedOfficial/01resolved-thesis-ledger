@@ -1,7 +1,8 @@
 import { siteHref } from '@/lib/site';
 import { Mark, Wordmark } from './Brand';
-import { LogIn, Search } from './icons';
+import { Search } from './icons';
 import { MobileNav } from './MobileNav';
+import { SignInButton } from './SignIn';
 import { ThemeToggle } from './ThemeToggle';
 
 // The 01Resolved top bar. Its links stay on the host serving this page, so staging stays on staging.
@@ -21,7 +22,6 @@ export function SiteHeader() {
               links={links}
               homeHref={siteHref('/')}
               searchHref={siteHref('/ownership-coins')}
-              signInHref={siteHref('/')}
               footerHrefs={{
                 about: siteHref('/about'),
                 pricing: siteHref('/pricing'),
@@ -58,13 +58,7 @@ export function SiteHeader() {
             Search
           </a>
           <ThemeToggle />
-          <a
-            href={siteHref('/')}
-            className='inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#F5F5F5] px-4 py-2 font-medium text-[#0A0A0A] text-sm shadow-xs transition-all hover:bg-[rgba(245,245,245,0.5)]'
-          >
-            <LogIn className='hidden size-4 text-[#0A0A0A] md:block' />
-            Sign In
-          </a>
+          <SignInButton />
         </div>
       </div>
     </header>

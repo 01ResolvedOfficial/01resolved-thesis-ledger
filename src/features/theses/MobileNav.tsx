@@ -3,7 +3,8 @@
 import { Microscope, Rocket, TrendingUpDown } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Mark, Wordmark } from './Brand';
-import { LogIn, Menu, Search, Telegram, Twitter, X } from './icons';
+import { Menu, Search, Telegram, Twitter, X } from './icons';
+import { SignInButton } from './SignIn';
 
 export interface MobileNavLink {
   readonly label: string;
@@ -22,13 +23,11 @@ export function MobileNav({
   links,
   homeHref,
   searchHref,
-  signInHref,
   footerHrefs,
 }: {
   links: readonly MobileNavLink[];
   homeHref: string;
   searchHref: string;
-  signInHref: string;
   footerHrefs: {
     readonly about: string;
     readonly pricing: string;
@@ -106,13 +105,7 @@ export function MobileNav({
               </nav>
             </div>
             <div className='mt-auto border-t border-t-[#171717] p-4'>
-              <a
-                href={signInHref}
-                className='inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#F5F5F5] px-4 py-2 font-medium text-[#0A0A0A] text-sm shadow-xs transition-all hover:bg-[rgba(245,245,245,0.5)]'
-              >
-                <LogIn className='size-4 text-[#0A0A0A]' />
-                Sign In
-              </a>
+              <SignInButton mobile />
               <div className='mt-4 border-t border-t-[#171717] pt-4 text-general-muted-foreground'>
                 <div className='flex items-center gap-4'>
                   <a href={homeHref} className='inline-flex items-center gap-2' aria-label='01Resolved'>
