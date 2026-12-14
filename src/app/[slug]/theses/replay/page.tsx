@@ -66,7 +66,7 @@ export default async function ReplayPage({
                   replay.result === 'hit' ? 'text-semantic-success-foreground' : 'text-semantic-error-foreground'
                 }
               >
-                {replay.result === 'hit' ? 'Won' : 'Lost'}
+                {replay.result === 'hit' ? 'Validated' : 'Invalidated'}
               </span>
             </StatRow>
             <StatRow label='Price When Posted'>{usd(replay.priceAtPost)}</StatRow>

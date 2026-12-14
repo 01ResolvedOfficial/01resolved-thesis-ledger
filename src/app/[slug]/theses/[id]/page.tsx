@@ -397,7 +397,7 @@ export default async function ThesisPage({
                   value={
                     // A missed call never saw its target price, so there is no PNL there to show.
                     t.result?.result === 'missed' ? (
-                      <span className='font-medium text-data-red'>Lost</span>
+                      <span className='font-medium text-data-red'>Invalidated</span>
                     ) : (
                       <Pnl usd={atTarget?.usd ?? null} ofCost={atTarget?.pct} />
                     )
