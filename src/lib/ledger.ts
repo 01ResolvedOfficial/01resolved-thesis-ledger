@@ -10,7 +10,14 @@ import { isWalletAddress, verifyWalletSignature } from '@/adapters/solana';
 import { canonicalMessage, isDue, latestCheckDate, normalizeUsd, type SignedCall, score } from '@/lib/calls';
 import { dayOf } from '@/lib/days';
 import { PublishError } from '@/lib/errors';
-import { callFigures, type FigureSnapshot, freezeFigures } from '@/lib/figures';
+import {
+  byGroup,
+  callFigures,
+  type FigureSnapshot,
+  freezeFigures,
+  premiumHistoryFigures,
+  priceHistoryFigures,
+} from '@/lib/figures';
 import { MAX_IMAGE_BYTES, MAX_IMAGES, sha256HexBytes, sniffImage } from '@/lib/images';
 import { type Position, position } from '@/lib/pnl';
 import { hashSubject, rateLimit } from '@/lib/rate-limit';
@@ -75,6 +82,29 @@ export async function livePosition(
   // tokens bought and sold long ago in a new buy's cost, so replay the swaps in order instead.
   const trades = swaps && swaps.soldAmount > 0 ? await allTrades(deps.market, wallet, mint).catch(() => null) : null;
   return { priceUsd: spot.usd, position: position({ holding, priceUsd: spot.usd, swaps, ico, trades }) };
+}
+
+/**
+ * Every figure a thesis can cite: 01Resolved's metrics, plus figures from CoinGecko's daily price history
+ * and 01Resolved's NAV history. A history that fails to load leaves its figures out, never guessed.
+ */
+export async function availableFigures(
+  deps: Pick<Deps, 'market' | 'projects'>,
+  slug: string,
+  mint: string,
+  today: string
+): Promise<Figure[]> {
+  const [metrics, prices, spot, nav] = await Promise.all([
+    deps.projects.figures(slug, mint, today),
+    deps.market.dailyPrices(mint).catch(() => []),
+    deps.market.spotPrice(mint).catch(() => null),
+    deps.projects.navChart(slug).catch(() => null),
+  ]);
+  return byGroup([
+    ...metrics,
+    ...priceHistoryFigures(prices, spot?.usd ?? null),
+    ...premiumHistoryFigures(nav?.history ?? [], today),
+  ]);
 }
 
 /** Every swap since the token's first CoinGecko price. */
@@ -146,7 +176,7 @@ export async function publish(input: unknown, deps: Deps, account?: { wallet: st
   const cites = variableIds(req.body).length > 0;
   const [{ position: p, priceUsd }, available] = await Promise.all([
     livePosition(deps, req.wallet, project.slug, project.mint),
-    cites ? deps.projects.figures(project.slug, project.mint, dayOf(deps.nowMs)) : [],
+    cites ? availableFigures(deps, project.slug, project.mint, dayOf(deps.nowMs)) : [],
   ]);
   const figures = cites ? citedFigures(deps.nowMs, req.body, [...callFigures(call, priceUsd), ...available]) : null;
   try {

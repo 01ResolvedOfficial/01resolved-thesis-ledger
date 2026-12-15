@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Figure } from '@/adapters/project-data';
-import { byGroup, callFigures, freezeFigures, monthly, periodEnd, periodId, periodLabel } from '@/lib/figures';
+import {
+  byGroup,
+  callFigures,
+  freezeFigures,
+  monthly,
+  periodEnd,
+  periodId,
+  periodLabel,
+  premiumHistoryFigures,
+  priceHistoryFigures,
+} from '@/lib/figures';
 
 describe('period labels', () => {
   it('names months, quarters and years from their start date', () => {
@@ -93,5 +103,51 @@ describe('callFigures', () => {
   it('sorts first, ahead of 01Resolved data', () => {
     const market = { id: 'price', label: 'Price', group: 'Market', format: 'usd_price', value: 1 } as const;
     expect(byGroup([market, ...callFigures({ targetUsd: '2', checkDate: null }, null)])[0]?.id).toBe('target_price');
+  });
+});
+
+describe('history figures', () => {
+  const prices = [
+    { day: '2026-01-01', usd: 4 },
+    { day: '2026-01-02', usd: 10 },
+    { day: '2026-01-03', usd: 1 },
+    { day: '2026-01-04', usd: 3 },
+    { day: '2026-01-05', usd: 2.5 },
+  ];
+  const byId = (fs: readonly Figure[]) => new Map(fs.map((f) => [f.id, f.value]));
+
+  it('finds the high, the low, the distance from each and the last lower day', () => {
+    const f = byId(priceHistoryFigures(prices, 2));
+    expect(f.get('ath')).toBe(10);
+    expect(f.get('ath_date')).toBe('2026-01-02');
+    expect(f.get('from_ath')).toBeCloseTo(-80, 6);
+    expect(f.get('atl_date')).toBe('2026-01-03');
+    expect(f.get('from_atl')).toBeCloseTo(100, 6);
+    expect(f.get('lowest_since')).toBe('2026-01-03');
+    expect(f.has('price_change_30d')).toBe(false);
+  });
+
+  it('leaves out lowest-since when the price is below every close', () => {
+    expect(byId(priceHistoryFigures(prices, 0.5)).has('lowest_since')).toBe(false);
+  });
+
+  it('averages the premium once per day and finds its range', () => {
+    const point = (at: string, premiumPct: number) => ({ at, premiumPct, navAsUsd: 1, treasuryUsd: 1, adjSupply: 1 });
+    const f = byId(
+      premiumHistoryFigures(
+        [
+          point('2026-01-01T00:00:00Z', 500),
+          point('2026-01-01T12:00:00Z', 100),
+          point('2026-01-02T00:00:00Z', 300),
+          point('2026-06-01T00:00:00Z', -20),
+        ],
+        '2026-06-02'
+      )
+    );
+    expect(f.get('prem_disc_avg')).toBeCloseTo(380 / 3, 6);
+    expect(f.get('prem_disc_avg_90d')).toBeCloseTo(-20, 6);
+    expect(f.get('prem_disc_high')).toBe(300);
+    expect(f.get('prem_disc_high_date')).toBe('2026-01-02');
+    expect(f.get('prem_disc_low_date')).toBe('2026-06-01');
   });
 });
