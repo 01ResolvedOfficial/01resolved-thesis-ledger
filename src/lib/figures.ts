@@ -2,7 +2,9 @@
 // cited ones at publish time, so a thesis always shows what was true when it was signed.
 // Pure: period labels, period selection and freezing only.
 
-import type { Figure } from '@/adapters/project-data';
+import type { DailyPrice } from '@/adapters/market-data';
+import type { Figure, ProjectHistoryPoint } from '@/adapters/project-data';
+import { addDays } from '@/lib/days';
 import { variableIds } from '@/lib/thesis-text';
 
 export type Interval = 'month' | 'quarter' | 'year';
@@ -64,7 +66,7 @@ export function callFigures(
       : [
           {
             id: 'move_to_target',
-            label: 'Move to target',
+            label: 'Move to Target',
             group: 'Call',
             format: 'signed_pct' as const,
             value: (target / priceUsd - 1) * 100,
@@ -122,4 +124,90 @@ export function freezeFigures(
   const missing = ids.filter((id) => !byId.has(id));
   if (missing.length) return { missing };
   return { values: ids.map((id) => byId.get(id)).filter((f): f is Figure => f !== undefined) };
+}
+
+const fig = (id: string, label: string, group: string, format: Figure['format'], value: number | string): Figure => ({
+  id,
+  label,
+  group,
+  format,
+  value,
+});
+
+/** The entry with the highest (or lowest) `pick`, the earliest on a tie. */
+function extreme<T>(rows: readonly T[], pick: (r: T) => number, high: boolean): T | undefined {
+  return rows.reduce<T | undefined>((best, r) => {
+    if (best === undefined) return r;
+    return high ? (pick(r) > pick(best) ? r : best) : pick(r) < pick(best) ? r : best;
+  }, undefined);
+}
+
+/**
+ * Figures from the daily price history: the all-time high and low, how far the price is from each,
+ * the last day it was this low, and the change over 30, 90 and 365 days. `prices` are completed
+ * 00:00 UTC prices, oldest first; `priceUsd` is the price now.
+ */
+export function priceHistoryFigures(prices: readonly DailyPrice[], priceUsd: number | null): Figure[] {
+  if (prices.length === 0 || !priceUsd) return [];
+  const out: Figure[] = [];
+  const ath = extreme(prices, (p) => p.usd, true);
+  const atl = extreme(prices, (p) => p.usd, false);
+  if (ath && ath.usd > 0) {
+    out.push(fig('ath', 'All-time high', 'Market', 'usd_price', ath.usd));
+    out.push(fig('ath_date', 'All-time high date', 'Market', 'date', ath.day));
+    out.push(fig('from_ath', 'From all-time high', 'Market', 'signed_pct', (priceUsd / ath.usd - 1) * 100));
+  }
+  if (atl && atl.usd > 0) {
+    out.push(fig('atl', 'All-time low', 'Market', 'usd_price', atl.usd));
+    out.push(fig('atl_date', 'All-time low date', 'Market', 'date', atl.day));
+    out.push(fig('from_atl', 'From all-time low', 'Market', 'signed_pct', (priceUsd / atl.usd - 1) * 100));
+  }
+  // The last earlier day priced at or below today: the price is the lowest it has been since then.
+  const last = prices[prices.length - 1];
+  const below = [...prices].reverse().find((p) => p.usd <= priceUsd);
+  if (below) out.push(fig('lowest_since', 'Lowest price since', 'Market', 'date', below.day));
+  if (last) {
+    for (const days of [30, 90, 365]) {
+      const then = prices.find((p) => p.day === addDays(last.day, -days));
+      if (then && then.usd > 0) {
+        out.push(
+          fig(`price_change_${days}d`, `Price (${days}d)`, 'Market', 'signed_pct', (priceUsd / then.usd - 1) * 100)
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Figures from the NAV/AS history: the average premium or discount to NAV over all time and the last
+ * 90 days, and its highest and lowest close. Each day counts once, at its last snapshot.
+ */
+export function premiumHistoryFigures(history: readonly ProjectHistoryPoint[], today: string): Figure[] {
+  const byDay = new Map<string, number>();
+  for (const p of [...history].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (Number.isFinite(p.premiumPct)) byDay.set(p.at.slice(0, 10), p.premiumPct);
+  }
+  const days = [...byDay].map(([day, pct]) => ({ day, pct }));
+  if (days.length === 0) return [];
+  const avg = (rows: readonly { pct: number }[]) => rows.reduce((a, r) => a + r.pct, 0) / rows.length;
+  const recent = days.filter((d) => d.day >= addDays(today, -90));
+  const high = extreme(days, (d) => d.pct, true);
+  const low = extreme(days, (d) => d.pct, false);
+  return [
+    fig('prem_disc_avg', 'Prem/Disc (all-time avg)', 'Treasury', 'signed_pct', avg(days)),
+    ...(recent.length ? [fig('prem_disc_avg_90d', 'Prem/Disc (90d avg)', 'Treasury', 'signed_pct', avg(recent))] : []),
+    ...(high
+      ? [
+          fig('prem_disc_high', 'Prem/Disc (all-time high)', 'Treasury', 'signed_pct', high.pct),
+          fig('prem_disc_high_date', 'Prem/Disc high date', 'Treasury', 'date', high.day),
+        ]
+      : []),
+    ...(low
+      ? [
+          fig('prem_disc_low', 'Prem/Disc (all-time low)', 'Treasury', 'signed_pct', low.pct),
+          fig('prem_disc_low_date', 'Prem/Disc low date', 'Treasury', 'date', low.day),
+        ]
+      : []),
+  ];
 }

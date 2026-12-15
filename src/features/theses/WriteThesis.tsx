@@ -69,6 +69,12 @@ function canonicalTarget(input: string): string | null {
   }
 }
 
+const CALL_FIGURES = [
+  ['target_price', 'Target Price'],
+  ['target_date', 'Target Date'],
+  ['move_to_target', 'Move to Target'],
+] as const;
+
 export function WriteThesis({
   project,
   priceUsd,
@@ -250,10 +256,12 @@ export function WriteThesis({
   const horizon = dateOk ? daysBetween(today, checkDate) : null;
   const move = targetNum !== null && priceUsd ? requiredMove(priceUsd, targetNum) : null;
   // The call's own target, date and move, citable like any figure. The server recomputes them at posting.
-  const callOptions: VariableOption[] = callFigures(
-    { targetUsd: targetUsd || null, checkDate: dateOk ? checkDate : null },
-    priceUsd ?? null
-  ).map((f) => ({ id: f.id, label: f.label, group: f.group, value: figure(f), when: 'Now' }));
+  // Listed before they are set, so the author can find them; the server refuses a post without a target and date.
+  const set = callFigures({ targetUsd: targetUsd || null, checkDate: dateOk ? checkDate : null }, priceUsd ?? null);
+  const callOptions: VariableOption[] = CALL_FIGURES.map(([id, label]) => {
+    const f = set.find((x) => x.id === id);
+    return { id, label, group: 'Call', value: f ? figure(f) : 'Not set', when: 'Now' };
+  });
   const replay = useMemo(
     () =>
       targetNum !== null && priceUsd && horizon !== null

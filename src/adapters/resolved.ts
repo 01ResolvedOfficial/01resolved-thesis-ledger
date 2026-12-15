@@ -208,7 +208,7 @@ export class ResolvedAdapter implements ProjectDataAdapter {
     return byGroup(settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])));
   }
 
-  /** Revenue, expenses and net income for every complete month and quarter, and all-time totals. */
+  /** Revenue and expenses for every complete month and quarter, all-time totals and revenue so far this month. */
   private async periodFigures(q: string, today: string): Promise<Figure[]> {
     const [revM, revQ, expM, expQ, revTotal, expTotal] = await Promise.all([
       this.get<Revenue[]>(`/dao/revenues?${q}`, 10 * MINUTE),
@@ -222,25 +222,20 @@ export class ResolvedAdapter implements ProjectDataAdapter {
       const done = (period: string) => periodEnd(period.slice(0, 10), interval) <= today;
       const r = rev.filter((x) => done(x.period)).map((x) => ({ period: x.period, value: num(x.revenue) }));
       const e = exp.filter((x) => done(x.period)).map((x) => ({ period: x.period, value: num(x.expense) }));
-      // Net income only where both sides are on record for the period.
-      const n = r.flatMap((x) => {
-        const cost = e.find((y) => y.period === x.period)?.value;
-        return x.value !== null && cost !== undefined && cost !== null
-          ? [{ period: x.period, value: x.value - cost }]
-          : [];
-      });
       return [
         ...series('revenue', 'Revenue', interval, r, 'usd'),
         ...series('expenses', 'Expenses', interval, e, 'usd'),
-        ...series('net_income', 'Net income', interval, n, 'signed_usd'),
       ];
     };
+    // The month in progress, so far. Its own figures, since a month only joins the list once it ends.
+    const thisMonth = (x: { period: string }) => x.period.slice(0, 7) === today.slice(0, 7);
     return [
       ...rows('month', revM, expM),
       ...rows('quarter', revQ, expQ),
       ...figures('Financials', [
         ['revenue_total', 'Revenue (all time)', 'usd', revTotal.totalRevenue],
         ['expenses_total', 'Expenses (all time)', 'usd', expTotal.totalExpense],
+        ['revenue_mtd', 'Revenue (month to date)', 'usd', revM.find(thisMonth)?.revenue],
       ]),
     ];
   }
