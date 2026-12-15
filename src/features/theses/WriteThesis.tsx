@@ -375,8 +375,7 @@ export function WriteThesis({
                 <div className='flex items-center gap-3'>
                   <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
                   <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
-                    Connect a wallet — or sign in to 01Resolved with one linked — to see your {project.symbol} amount,
-                    cost and PNL at your target.
+                    Connect a wallet or sign in to see your {project.symbol} position.
                   </p>
                 </div>
                 <button
@@ -576,8 +575,8 @@ export function WriteThesis({
           )}
           {signInAuth && !connectedWallet && (
             <p className='mx-auto font-open-sauce-one text-general-muted-foreground text-xs leading-normal'>
-              Signed in to 01Resolved{account?.username ? ` as @${account.username}` : ''} — posting from your linked
-              wallet, no signature needed. Connect a wallet to post from a different one.
+              Posting{account?.username ? ` as @${account.username}` : ''} from your linked wallet. Connect a wallet to
+              use a different one.
             </p>
           )}
         </Card>
