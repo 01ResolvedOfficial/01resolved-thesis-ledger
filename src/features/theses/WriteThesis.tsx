@@ -375,7 +375,7 @@ export function WriteThesis({
                 <div className='flex items-center gap-3'>
                   <Lock className='size-4 shrink-0 text-general-muted-foreground' aria-hidden='true' />
                   <p className='font-open-sauce-one text-general-muted-foreground text-sm leading-normal'>
-                    Connect a wallet or sign in to see your {project.symbol} position.
+                    Connect a wallet to see your {project.symbol} position and post a call.
                   </p>
                 </div>
                 <button
