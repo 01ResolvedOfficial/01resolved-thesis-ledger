@@ -12,3 +12,12 @@ Next.js 15 system for recording, verifying and scoring immutable Solana price ca
 ## Rules
 
 - Never commit keys, env files or real partner data. Commits are one short line with no names and no attribution trailers; PR bodies are a few bullets.
+
+## In-repo agent skills
+
+This repo ships agent skills in `.agents/skills/<name>/SKILL.md`, the cross-agent convention both Claude Code and Devin load:
+
+- `01resolved-pr-rules` — copy, authorship and PR process rules. Read before opening any PR.
+- `neon-postgres` — Neon Postgres branching, migrations and connection patterns (upstream, Apache-2.0). Read before database work.
+- `react-best-practices`, `composition-patterns`, `web-design-guidelines` — React and design discipline (upstream, Vercel). Read before component refactors or new UI.
+- `karpathy-guidelines`, `ponytail`, `find-bugs`, `humanizer` — general coding and writing discipline (upstream, see each folder for attribution).
