@@ -66,7 +66,7 @@ export function callFigures(
       : [
           {
             id: 'move_to_target',
-            label: 'Move to target',
+            label: 'Move to Target',
             group: 'Call',
             format: 'signed_pct' as const,
             value: (target / priceUsd - 1) * 100,
